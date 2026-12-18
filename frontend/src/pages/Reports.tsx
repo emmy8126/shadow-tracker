@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Mail, Send, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,11 +26,13 @@ export default function ReportsPage() {
   const toggle = useMutation({
     mutationFn: (body: SummarySettingsUpdate) => apiPut<SummarySettings>("/reports/summary-settings", body),
     onSuccess: (r) => {
-      toast.success(r.enabled ? "Daily summary turned on" : "Daily summary turned off");
+      toast.success(`Saved — summary ${r.enabled ? "on" : "off"}, overdue after ${r.overdue_days} days`);
       qc.invalidateQueries({ queryKey: ["summary-settings"] });
     },
     onError: (e) => toast.error(errorText(e)),
   });
+  const [days, setDays] = useState<string | null>(null);
+  const shownDays = days ?? String(s?.overdue_days ?? 7);
   const sendNow = useMutation({
     mutationFn: () => apiPost<SendSummaryResult>("/reports/send-summary-now"),
     onSuccess: (r) => {
@@ -81,6 +85,43 @@ export default function ReportsPage() {
               onCheckedChange={(v: boolean) => toggle.mutate({ enabled: v })}
             />
             <Label htmlFor="summary-enabled">Send me the summary every evening</Label>
+          </div>
+
+          <div className="rounded-md border border-rose-200 bg-rose-50/50 p-3 space-y-2">
+            <Label htmlFor="overdue-days" className="text-rose-900">Overdue alert</Label>
+            <div className="flex items-center gap-2 text-sm">
+              <span>Warn me in the email when a fabricator or cast unit keeps pieces longer than</span>
+              <Input
+                id="overdue-days"
+                type="number"
+                min="1"
+                max="365"
+                className="w-20 font-mono bg-white"
+                value={shownDays}
+                onChange={(e) => setDays(e.target.value)}
+                data-testid="overdue-days-input"
+              />
+              <span>days</span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!s || toggle.isPending || !(Number(shownDays) >= 1 && Number(shownDays) <= 365) || Number(shownDays) === s?.overdue_days}
+                onClick={() =>
+                  toggle.mutate(
+                    { overdue_days: Number(shownDays) },
+                    {
+                      onSuccess: () => {
+                        setDays(null);
+                        qc.invalidateQueries({ queryKey: ["worker-report"] });
+                      },
+                    },
+                  )
+                }
+                data-testid="overdue-days-save-button"
+              >
+                Save
+              </Button>
+            </div>
           </div>
 
           <Button data-testid="send-summary-now-button" disabled={!s || sendNow.isPending} onClick={() => sendNow.mutate()}>

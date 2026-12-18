@@ -44,3 +44,8 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Undo: POST /api/movements/{id}/undo for move | sale | pieces. Marks original undone=true, logs a type "undo" movement. Move undo needs the pieces still at the destination (else 400 "undo the later moves first"); pieces undo only if nothing left Cutting (lot back to status cutting).
 - People report: GET /api/reports/workers?role=fabrication|cast → given, returned (moved to next dept), pending (still with them = shortfall), return_pct, pending_since, pending_codes. Excludes undone moves. Shown on /reports.
 - Bundle tags: GET /api/tags?movement_id=&unit_ids=a,b → printable slips at /print/tags?movement=ID or ?units=ids (outside AppShell). Move response is now MoveResult {unit, movement_id}; toast offers "Print tag".
+
+## v4 additions
+- Piece-rate pay: workers.rate (₹/pc, fabrication & cast). Each move OUT of fabrication/cast stores pay_worker_id + pay_rate (rate at that moment). Earned = Σ returned qty × saved rate (older moves fall back to current rate); undone moves excluded.
+- payments collection {id, worker_id, worker_name, worker_code, amount>0, notes, voided}. GET /api/payments/summary?role=, GET /api/payments, POST /api/payments, POST /api/payments/{id}/void (soft cancel). Page /payments.
+- Overdue alert: settings.daily_summary.overdue_days (default 7, 1–365) via PUT /api/reports/summary-settings {overdue_days}. Worker report rows gain overdue_pieces/overdue_codes (pieces at a unit whose first arrival is older than N days). Daily email shows a red "Overdue" block when any exist.

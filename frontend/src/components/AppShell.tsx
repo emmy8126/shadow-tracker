@@ -11,13 +11,14 @@ import { cn } from "@/lib/utils";
 import FabricPurchaseDialog from "@/components/dialogs/FabricPurchaseDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
-import { ArrowLeftRight, FileSpreadsheet, History, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
+import { ArrowLeftRight, FileSpreadsheet, History, IndianRupee, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, testid: "nav-link-dashboard" },
   { to: "/lots", label: "Production Lots", icon: Scissors, testid: "nav-link-lots" },
   { to: "/fabrics", label: "Fabric Inventory", icon: Layers, testid: "nav-link-fabrics" },
   { to: "/team", label: "Team & Codes", icon: Users, testid: "nav-link-team" },
+  { to: "/payments", label: "Payments", icon: IndianRupee, testid: "nav-link-payments" },
   { to: "/history", label: "Movement History", icon: History, testid: "nav-link-history" },
   { to: "/reports", label: "Reports & Export", icon: FileSpreadsheet, testid: "nav-link-reports" },
 ];

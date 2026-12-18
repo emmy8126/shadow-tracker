@@ -51,6 +51,7 @@ export default function WorkerReport() {
             <TableHead className="text-right">Still with them</TableHead>
             <TableHead className="text-right">Return %</TableHead>
             <TableHead>Waiting since</TableHead>
+            <TableHead className="text-right">Overdue</TableHead>
             <TableHead>Codes pending</TableHead>
           </TableRow>
         </TableHeader>
@@ -73,12 +74,21 @@ export default function WorkerReport() {
               </TableCell>
               <TableCell className="text-right font-mono">{r.given ? `${r.return_pct}%` : "—"}</TableCell>
               <TableCell className="text-sm whitespace-nowrap">{r.pending_since ? formatDistanceToNowStrict(new Date(r.pending_since), { addSuffix: true }) : "—"}</TableCell>
+              <TableCell className="text-right">
+                {r.overdue_pieces > 0 ? (
+                  <span className="rounded bg-rose-700 text-white font-mono text-xs px-2 py-0.5" title={r.overdue_codes.join(", ")} data-testid={`worker-report-overdue-${r.code}`}>
+                    {fmt(r.overdue_pieces)} pcs &gt; {r.overdue_days}d
+                  </span>
+                ) : (
+                  <span className="text-slate-400 text-xs">—</span>
+                )}
+              </TableCell>
               <TableCell className="text-xs font-mono text-muted-foreground max-w-[280px]">{r.pending_codes.join(", ") || "—"}</TableCell>
             </TableRow>
           ))}
           {q.isSuccess && rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground py-8" data-testid="worker-report-empty">
+              <TableCell colSpan={8} className="text-center text-muted-foreground py-8" data-testid="worker-report-empty">
                 No one added yet — add people on the Team page.
               </TableCell>
             </TableRow>

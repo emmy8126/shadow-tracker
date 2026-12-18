@@ -9,6 +9,7 @@ import FabricsPage from "@/pages/Fabrics";
 import HistoryPage from "@/pages/History";
 import ReportsPage from "@/pages/Reports";
 import TeamPage from "@/pages/Team";
+import PaymentsPage from "@/pages/Payments";
 import PrintTagsPage from "@/pages/PrintTags";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/payments" element={<PaymentsPage />} />
           <Route path="*" element={<DashboardPage />} />
         </Route>
       </Routes>

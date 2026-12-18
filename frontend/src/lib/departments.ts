@@ -40,6 +40,10 @@ export function fmt(n: number): string {
   return n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
 
+export function money(n: number): string {
+  return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     const d = (e.body as { detail?: unknown } | null)?.detail;

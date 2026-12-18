@@ -9,6 +9,7 @@ export interface Worker {
   code: string;
   role: WorkerRole;
   active: boolean;
+  rate: number;
   current_pieces: number;
   created_at: string;
 }
@@ -17,12 +18,14 @@ export interface WorkerCreate {
   name: string;
   role: WorkerRole;
   code: string;
+  rate: number;
 }
 
 export interface WorkerUpdate {
   name?: string;
   code?: string;
   active?: boolean;
+  rate?: number;
 }
 
 export interface NextCode {
@@ -121,6 +124,8 @@ export interface Movement {
   to_code: string | null;
   worker_name: string;
   worker_id: string;
+  pay_worker_id: string;
+  pay_rate: number | null;
   quantity: number;
   unit: "pcs" | "m";
   available_before: number | null;
@@ -171,6 +176,39 @@ export interface WorkerReportRow {
   last_given: string | null;
   pending_since: string | null;
   pending_codes: string[];
+  overdue_pieces: number;
+  overdue_codes: string[];
+  overdue_days: number;
+}
+
+export interface Payment {
+  id: string;
+  worker_id: string;
+  worker_name: string;
+  worker_code: string;
+  amount: number;
+  notes: string;
+  voided: boolean;
+  created_at: string;
+}
+
+export interface PaymentCreate {
+  worker_id: string;
+  amount: number;
+  notes: string;
+}
+
+export interface PaymentSummaryRow {
+  worker_id: string;
+  name: string;
+  code: string;
+  role: string;
+  active: boolean;
+  rate: number;
+  returned: number;
+  earned: number;
+  paid: number;
+  balance: number;
 }
 
 export interface ItemStockRow {
@@ -214,10 +252,12 @@ export interface SummarySettings {
   send_time: string;
   timezone: string;
   last_sent_date: string | null;
+  overdue_days: number;
 }
 
 export interface SummarySettingsUpdate {
-  enabled: boolean;
+  enabled?: boolean;
+  overdue_days?: number;
 }
 
 export interface SendSummaryResult {

@@ -20,7 +20,7 @@ from lib.db import db
 from lib.dates import today_iso
 from lib.owner import OWNER_DOC_ID, require_owner
 from models.production import DEPARTMENTS
-from routers.production import _lot_views, stock_by_item
+from routers.production import _lot_views, stock_by_item, worker_report
 from models.reports import SendSummaryResult, SummarySettings, SummarySettingsUpdate
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,24 @@ async def build_summary_html(day: str) -> tuple[str, str]:
                   f"<tr><th {th}>Item</th>{head}</tr>{body}<tr><td {td}><strong>Total</strong></td>{totals}</tr></table>")
     fabric_html = ", ".join(f"{escape(f.get('batch_no', ''))} {escape(f['name'])}: {_n(f['available_meters'])} m" for f in fabrics if f['available_meters'] > 0) or "None"
 
+    overdue_rows = [(role, r) for role in ("fabrication", "cast") for r in await worker_report(role) if r.overdue_pieces > 0]
+    if overdue_rows:
+        days = overdue_rows[0][1].overdue_days
+        items = "".join(
+            f"<tr><td {td}><strong>{escape(r.code)}</strong> {escape(r.name)}<br><span style=\"color:#64748B;font-size:11px\">"
+            f"{'Fabrication' if role == 'fabrication' else 'Cast'}</span></td>"
+            f"<td {tdr}><strong>{_n(r.overdue_pieces)}</strong></td>"
+            f"<td {td}>{escape(', '.join(r.overdue_codes))}</td></tr>"
+            for role, r in overdue_rows
+        )
+        overdue_html = (
+            f'<div style="margin:0 0 20px;border:1px solid #FECDD3;background:#FFF1F2;border-radius:6px;padding:12px 14px">'
+            f'<div style="font-size:15px;font-weight:bold;color:#9F1239;margin:0 0 8px">&#9888; Overdue: pieces kept longer than {days} days</div>'
+            f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
+            f"<tr><th {th}>Person</th><th {thr}>Pcs</th><th {th}>Codes (pcs, days)</th></tr>{items}</table></div>"
+        )
+    else:
+        overdue_html = ""
     nice_day = datetime.strptime(day, "%Y-%m-%d").strftime("%d %b %Y")
     link = _app_url()
     link_html = (f'<p style="margin:20px 0 0"><a href="{escape(link)}" style="background:#2563EB;color:#FFFFFF;padding:10px 16px;'
@@ -105,7 +123,7 @@ async def build_summary_html(day: str) -> tuple[str, str]:
         f'<div style="font-size:20px;font-weight:bold;margin-top:6px">Daily summary &middot; {escape(nice_day)}</div></td></tr>'
         f'<tr><td style="padding:20px 24px">'
         f'<p style="font-size:14px;color:#121826;margin:0 0 16px">{len(moves)} entries today &middot; <strong>{_n(moved_total)} pcs moved</strong> between departments &middot; <strong>{_n(sold_total)} pcs sold</strong> at the shop.</p>'
-        f'<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s movements</h3>{moves_html}'
+        f'{overdue_html}<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s movements</h3>{moves_html}'
         f'<h3 style="font-size:15px;color:#121826;margin:24px 0 8px">Stock left in each department (pcs)</h3>{stock_html}'
         f'<p style="font-size:13px;color:#4B5563;margin:16px 0 0">Fabric in factory: {fabric_html}</p>'
         f'{link_html}</td></tr>'
@@ -141,12 +159,14 @@ async def send_daily_summary(day: str, *, key_suffix: str = "") -> str:
 async def get_summary_settings():
     s = await _settings_doc()
     return SummarySettings(enabled=s.get("enabled", True), recipient=await _owner_email(), send_time=SEND_TIME,
-                           timezone=_tz(), last_sent_date=s.get("last_sent_date"))
+                           timezone=_tz(), last_sent_date=s.get("last_sent_date"), overdue_days=int(s.get("overdue_days", 7)))
 
 
 @owner_router.put("/reports/summary-settings", response_model=SummarySettings)
 async def update_summary_settings(body: SummarySettingsUpdate):
-    await db.settings.update_one({"id": "daily_summary"}, {"$set": {"enabled": body.enabled}}, upsert=True)
+    upd = body.model_dump(exclude_none=True)
+    if upd:
+        await db.settings.update_one({"id": "daily_summary"}, {"$set": upd}, upsert=True)
     return await get_summary_settings()
 
 

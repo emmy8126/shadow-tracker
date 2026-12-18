@@ -28,6 +28,7 @@ class Worker(BaseModel):
     code: str
     role: WorkerRole
     active: bool = True
+    rate: float = 0
     current_pieces: int = 0
     created_at: datetime = Field(default_factory=now_utc)
 
@@ -36,12 +37,14 @@ class WorkerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     role: WorkerRole
     code: str = Field(default="", max_length=20)
+    rate: float = Field(default=0, ge=0)
 
 
 class WorkerUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=60)
     code: Optional[str] = Field(default=None, min_length=1, max_length=20)
     active: Optional[bool] = None
+    rate: Optional[float] = Field(default=None, ge=0)
 
 
 class NextCode(BaseModel):
@@ -148,6 +151,8 @@ class Movement(BaseModel):
     to_code: Optional[str] = None
     worker_name: str = ""
     worker_id: str = ""
+    pay_worker_id: str = ""
+    pay_rate: Optional[float] = None
     quantity: float
     unit: Literal["pcs", "m"]
     available_before: Optional[float] = None
@@ -161,6 +166,36 @@ class Movement(BaseModel):
 class MoveResult(BaseModel):
     unit: StockUnit
     movement_id: str
+
+
+class Payment(BaseModel):
+    id: str = Field(default_factory=new_id)
+    worker_id: str
+    worker_name: str
+    worker_code: str
+    amount: float
+    notes: str = ""
+    voided: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class PaymentCreate(BaseModel):
+    worker_id: str
+    amount: float = Field(gt=0)
+    notes: str = Field(default="", max_length=200)
+
+
+class PaymentSummaryRow(BaseModel):
+    worker_id: str
+    name: str
+    code: str
+    role: str
+    active: bool
+    rate: float
+    returned: int
+    earned: float
+    paid: float
+    balance: float
 
 
 class SellCreate(BaseModel):
@@ -198,6 +233,9 @@ class WorkerReportRow(BaseModel):
     last_given: Optional[datetime] = None
     pending_since: Optional[datetime] = None
     pending_codes: list[str] = []
+    overdue_pieces: int = 0
+    overdue_codes: list[str] = []
+    overdue_days: int = 7
 
 
 # ---------- Dashboard ----------

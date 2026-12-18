@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
-import { DEPT_STYLE, errorText, fmt } from "@/lib/departments";
+import { DEPT_STYLE, errorText, fmt, money } from "@/lib/departments";
 import type { NextCode, Worker, WorkerCreate, WorkerRole, WorkerUpdate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,8 @@ function AddWorker({ role }: { role: WorkerRole }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [touched, setTouched] = useState(false);
+  const [rate, setRate] = useState("");
+  const paid = role !== "cutting";
   const next = useQuery({ queryKey: ["next-worker-code", role], queryFn: () => apiGet<NextCode>(`/workers/next-code?role=${role}`) });
   const shown = touched ? code : (next.data?.code ?? "");
   const m = useMutation({
@@ -29,6 +31,7 @@ function AddWorker({ role }: { role: WorkerRole }) {
       setName("");
       setCode("");
       setTouched(false);
+      setRate("");
       qc.invalidateQueries({ queryKey: ["workers"] });
       qc.invalidateQueries({ queryKey: ["next-worker-code", role] });
     },
@@ -39,7 +42,7 @@ function AddWorker({ role }: { role: WorkerRole }) {
       className="flex gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) m.mutate({ name: name.trim(), role, code: shown.trim() });
+        if (name.trim()) m.mutate({ name: name.trim(), role, code: shown.trim(), rate: Number(rate) || 0 });
       }}
     >
       <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} data-testid={`team-${role}-name-input`} />
@@ -53,6 +56,18 @@ function AddWorker({ role }: { role: WorkerRole }) {
         }}
         data-testid={`team-${role}-code-input`}
       />
+      {paid && (
+        <Input
+          className="w-24 font-mono"
+          type="number"
+          min="0"
+          step="0.01"
+          placeholder="₹/pc"
+          value={rate}
+          onChange={(e) => setRate(e.target.value)}
+          data-testid={`team-${role}-rate-input`}
+        />
+      )}
       <Button type="submit" size="icon" disabled={!name.trim() || m.isPending} data-testid={`team-${role}-add-button`} aria-label="Add person">
         <Plus className="size-4" />
       </Button>
@@ -65,6 +80,8 @@ function WorkerRow({ w }: { w: Worker }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(w.name);
   const [code, setCode] = useState(w.code);
+  const [rate, setRate] = useState(String(w.rate));
+  const paid = w.role !== "cutting";
   const m = useMutation({
     mutationFn: (body: WorkerUpdate) => apiPatch<Worker>(`/workers/${w.id}`, body),
     onSuccess: () => {
@@ -78,7 +95,15 @@ function WorkerRow({ w }: { w: Worker }) {
       <li className="flex gap-2 py-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} data-testid={`worker-edit-name-${w.code}`} />
         <Input className="w-24 font-mono uppercase" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid={`worker-edit-code-${w.code}`} />
-        <Button size="sm" disabled={m.isPending || !name.trim() || !code.trim()} onClick={() => m.mutate({ name, code })} data-testid={`worker-save-${w.code}`}>
+        {paid && (
+          <Input className="w-24 font-mono" type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} data-testid={`worker-edit-rate-${w.code}`} />
+        )}
+        <Button
+          size="sm"
+          disabled={m.isPending || !name.trim() || !code.trim()}
+          onClick={() => m.mutate(paid ? { name, code, rate: Number(rate) || 0 } : { name, code })}
+          data-testid={`worker-save-${w.code}`}
+        >
           Save
         </Button>
       </li>
@@ -88,7 +113,7 @@ function WorkerRow({ w }: { w: Worker }) {
       <span className={cn("font-mono text-xs rounded px-2 py-0.5 font-semibold", DEPT_STYLE[w.role])}>{w.code}</span>
       <div className="flex-1 min-w-0">
         <div className="font-medium truncate" title={w.name}>{w.name}</div>
-        <div className="font-mono text-[11px] text-muted-foreground" data-testid={`worker-pieces-${w.code}`}>{fmt(w.current_pieces)} pcs with them now</div>
+        <div className="font-mono text-[11px] text-muted-foreground" data-testid={`worker-pieces-${w.code}`}>{fmt(w.current_pieces)} pcs with them now{w.role !== "cutting" ? ` · ${money(w.rate)}/pc` : ""}</div>
       </div>
       <Button variant="ghost" size="xs" onClick={() => setEditing(true)} data-testid={`worker-edit-${w.code}`}>Edit</Button>
       <Button variant="ghost" size="xs" disabled={m.isPending} onClick={() => m.mutate({ active: !w.active })} data-testid={`worker-toggle-${w.code}`}>
@@ -120,7 +145,7 @@ export default function TeamPage() {
               <AddWorker role={role} />
               <ul className="divide-y">
                 {list.map((w) => (
-                  <WorkerRow key={`${w.id}-${w.code}-${w.name}`} w={w} />
+                  <WorkerRow key={`${w.id}-${w.code}-${w.name}-${w.rate}`} w={w} />
                 ))}
                 {q.isSuccess && list.length === 0 && <li className="py-3 text-sm text-muted-foreground">No one added yet.</li>}
               </ul>

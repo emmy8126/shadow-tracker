@@ -40,6 +40,10 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("department", ASCENDING), ("quantity", ASCENDING)], name="dept_qty"),
     ],
     "counters": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "payments": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("worker_id", ASCENDING), ("created_at", DESCENDING)], name="worker_created"),
+    ],
     "lots": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("fabric_id", ASCENDING)], name="fabric_id"),

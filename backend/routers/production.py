@@ -1,5 +1,5 @@
 import re
-from datetime import timezone
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pymongo import ReturnDocument
@@ -106,7 +106,7 @@ async def create_worker(body: WorkerCreate):
     code = body.code.strip().upper() or await _next_seq_code(db.workers, "code", ROLE_PREFIX[body.role], {"role": body.role})
     if await db.workers.find_one({"role": body.role, "code": code}):
         raise HTTPException(409, f"Code {code} is already used")
-    w = Worker(name=body.name.strip(), code=code, role=body.role)
+    w = Worker(name=body.name.strip(), code=code, role=body.role, rate=body.rate)
     await db.workers.insert_one(w.model_dump(exclude={"current_pieces"}))
     return w
 
@@ -282,6 +282,11 @@ async def move_unit(unit_id: str, body: MoveCreate):
         worker_name, worker_id = w["name"], w["id"]
     dest_code = full_code(dest["batch_no"], dest["cut_no"], dest["fab_code"], dest["cast_code"])
     available = u["quantity"]
+    pay_worker_id = u.get("fab_worker_id", "") if src == "fabrication" else u.get("cast_worker_id", "") if src == "cast" else ""
+    pay_rate = None
+    if pay_worker_id:
+        pw = await db.workers.find_one({"id": pay_worker_id}, {"_id": 0, "rate": 1})
+        pay_rate = float((pw or {}).get("rate", 0) or 0)
     res = await db.stock_units.update_one(
         {"id": unit_id, "quantity": {"$gte": body.quantity}}, {"$inc": {"quantity": -body.quantity}, "$set": {"updated_at": now_utc()}}
     )
@@ -296,7 +301,8 @@ async def move_unit(unit_id: str, body: MoveCreate):
     )
     mv = Movement(type="move", lot_id=u["lot_id"], cut_no=u["cut_no"], batch_no=u["batch_no"], item_name=u["item_name"],
                   from_department=src, to_department=dst, from_code=u["full_code"], to_code=dest_code,
-                  worker_name=worker_name, worker_id=worker_id, quantity=body.quantity, unit="pcs", available_before=available,
+                  worker_name=worker_name, worker_id=worker_id, pay_worker_id=pay_worker_id, pay_rate=pay_rate,
+                  quantity=body.quantity, unit="pcs", available_before=available,
                   left_at_from=available - body.quantity, notes=body.notes)
     await db.movements.insert_one(mv.model_dump())
     return MoveResult(unit=StockUnit(**_aware(target)), movement_id=mv.id)
@@ -423,6 +429,9 @@ async def tags(unit_ids: str = "", movement_id: str = ""):
 async def worker_report(role: str = "fabrication"):
     if role not in ("fabrication", "cast"):
         raise HTTPException(400, "Role must be fabrication or cast")
+    settings = await db.settings.find_one({"id": "daily_summary"}, {"_id": 0}) or {}
+    overdue_days = int(settings.get("overdue_days", 7))
+    cutoff = now_utc() - timedelta(days=overdue_days)
     key = "fab_worker_id" if role == "fabrication" else "cast_worker_id"
     nxt = DEPARTMENTS[DEPARTMENTS.index(role) + 1]
     units = await db.stock_units.find({key: {"$nin": ["", None]}}, {"_id": 0}).to_list(50000)
@@ -430,7 +439,8 @@ async def worker_report(role: str = "fabrication"):
     rows: dict[str, dict] = {}
     for w in await db.workers.find({"role": role}, {"_id": 0}).sort("code", 1).to_list(1000):
         rows[w["id"]] = {"worker_id": w["id"], "name": w["name"], "code": w["code"], "active": w.get("active", True),
-                         "given": 0, "returned": 0, "pending": 0, "last_given": None, "pending_since": None, "pending_codes": []}
+                         "given": 0, "returned": 0, "pending": 0, "last_given": None, "pending_since": None, "pending_codes": [],
+                         "overdue_pieces": 0, "overdue_codes": [], "overdue_days": overdue_days}
     moves = await db.movements.find({"type": "move", "undone": {"$ne": True},
                                      "$or": [{"to_department": role}, {"from_department": role, "to_department": nxt}]},
                                     {"_id": 0}).sort("created_at", 1).to_list(50000)
@@ -455,6 +465,9 @@ async def worker_report(role: str = "fabrication"):
             since = first_given.get((u["lot_id"], u["full_code"]))
             if since and (r["pending_since"] is None or since < r["pending_since"]):
                 r["pending_since"] = since
+            if since and since < cutoff:
+                r["overdue_pieces"] += u["quantity"]
+                r["overdue_codes"].append(f"{u['full_code']} ({u['quantity']} pcs, {(now_utc() - since).days} days)")
     out = []
     for r in rows.values():
         r["return_pct"] = round(100 * r["returned"] / r["given"], 1) if r["given"] else 0.0
