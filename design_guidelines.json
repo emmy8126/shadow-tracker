@@ -1,0 +1,200 @@
+{
+  "theme": {
+    "mode": "light",
+    "description": "Industrial textile atelier aesthetic — crisp warm paper/stone ground with deep charcoal ink typography, rich indigo accent, terracotta/amber alerts for shortfalls, and precise technical borders reflecting garment manufacturing blueprints and inventory manifests."
+  },
+  "typography": {
+    "font_family_heading": "Manrope Variable, sans-serif",
+    "font_family_body": "IBM Plex Sans, sans-serif",
+    "font_family_mono": "JetBrains Mono Variable, monospace",
+    "css_import": "@import \"@fontsource-variable/manrope\";\n@import \"@fontsource/ibm-plex-sans\";\n@import \"@fontsource-variable/jetbrains-mono\";",
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "h4": 18,
+      "body": 16,
+      "caption": 14
+    }
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8F9FA",
+        "on_bg": "#121826",
+        "on_bg_muted": "#4B5563"
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#121826",
+        "on_bg_muted": "#4B5563"
+      },
+      {
+        "name": "sidebar",
+        "kind": "solid",
+        "bg": "#0F172A",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "metric_card",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#121826",
+        "on_bg_muted": "#64748B"
+      },
+      {
+        "name": "table_header",
+        "kind": "solid",
+        "bg": "#F1F5F9",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569"
+      },
+      {
+        "name": "badge_cutting",
+        "kind": "solid",
+        "bg": "#E0E7FF",
+        "on_bg": "#3730A3",
+        "on_bg_muted": "#4338CA"
+      },
+      {
+        "name": "badge_fabrication",
+        "kind": "solid",
+        "bg": "#E0F2FE",
+        "on_bg": "#0369A1",
+        "on_bg_muted": "#0284C7"
+      },
+      {
+        "name": "badge_cast",
+        "kind": "solid",
+        "bg": "#F3E8FF",
+        "on_bg": "#6B21A8",
+        "on_bg_muted": "#7E22CE"
+      },
+      {
+        "name": "badge_pressing",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#92400E",
+        "on_bg_muted": "#B45309"
+      },
+      {
+        "name": "badge_shop",
+        "kind": "solid",
+        "bg": "#DCFCE7",
+        "on_bg": "#166534",
+        "on_bg_muted": "#15803D"
+      },
+      {
+        "name": "shortfall_alert",
+        "kind": "solid",
+        "bg": "#FFF1F2",
+        "on_bg": "#9F1239",
+        "on_bg_muted": "#BE123C"
+      },
+      {
+        "name": "modal_overlay",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569"
+      }
+    ],
+    "accent": "#2563EB",
+    "on_accent": "#FFFFFF",
+    "status": {
+      "success": "#166534",
+      "warning": "#92400E",
+      "destructive": "#9F1239",
+      "neutral": "#475569"
+    }
+  },
+  "entry_surfaces": {
+    "/": "industrial operations command center — top pipeline summary banner with inventory metrics, interactive department stock matrix, and lot movement control panel",
+    "/login": "focused atelier portal — minimalist split sign-in card with production facility credentials and live pipeline status summary",
+    "/lots": "batch production ledger — filterable lot inventory table with per-department progress bar and batch transfer trigger",
+    "/departments": "multi-stage workflow grid — 5 department columns showing active piece counts, shortfall stock, and intake queues",
+    "/fabrics": "raw material roll repository — meters in stock, consumption history, lot yield ratio calculator",
+    "/history": "tamper-evident audit log — chronological movement entries with sender/receiver delta calculations and discrepancy highlights"
+  },
+  "layout_and_navigation": {
+    "header": {
+      "type": "fixed_top_bar",
+      "height_px": 64,
+      "elements": [
+        "Brand mark: 'THREADLINE OPS' with factory badge",
+        "Quick Action Button: '+ New Fabric Purchase' with data-testid='nav-new-fabric-btn'",
+        "Quick Action Button: '+ Cut New Lot' with data-testid='nav-cut-lot-btn'",
+        "Quick Action Button: '⇄ Move Lot' with data-testid='nav-move-lot-btn'",
+        "User profile / Clerk Sign-Out with data-testid='user-profile-menu'"
+      ]
+    },
+    "sidebar": {
+      "desktop_width_px": 240,
+      "items": [
+        {"label": "Overview Dashboard", "route": "/", "testid": "nav-link-dashboard"},
+        {"label": "Production Lots", "route": "/lots", "testid": "nav-link-lots"},
+        {"label": "Department Inventory", "route": "/departments", "testid": "nav-link-departments"},
+        {"label": "Fabric Rolls (Meters)", "route": "/fabrics", "testid": "nav-link-fabrics"},
+        {"label": "Movement History", "route": "/history", "testid": "nav-link-history"}
+      ]
+    },
+    "grid_structure": {
+      "dashboard_metrics": "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8",
+      "pipeline_matrix": "grid grid-cols-1 lg:grid-cols-12 gap-6",
+      "department_cards": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4"
+    }
+  },
+  "workflow_rules": {
+    "pipeline_stages": ["Factory (Fabric Meters)", "Cutting", "Fabrication", "Cast", "Pressing", "Shop"],
+    "movement_shortfall_rule": "When moving lot from Dept A to Dept B: User enters quantity received at Dept B. If received < sending stock, difference (shortfall) MUST remain at Dept A as residual stock. System records sent_qty, received_qty, shortfall_qty, and timestamp.",
+    "cutting_lot_creation": "Consumes X meters of named fabric (e.g. Shadow, Japanese). Prompts for total pieces cut and manual size bifurcation (M, L, XL, etc.). Produces new Lot ID (e.g., LOT-2026-SHADOW-01) seated initially at Cutting department."
+  },
+  "components": {
+    "summary_matrix": {
+      "path": "frontend/src/components/dashboard/StockMatrix.tsx",
+      "description": "Cross-tabulation table mapping Fabric/Lot Name against all 5 departments (Cutting, Fabrication, Cast, Pressing, Shop) showing exact piece counts and meters in stock."
+    },
+    "lot_move_dialog": {
+      "path": "frontend/src/components/lots/MoveLotDialog.tsx",
+      "description": "Modal with lot selector, current department pre-filled, destination department dropdown, current available pieces display, input for 'Pieces Received at Destination', and automatic calculation preview showing 'Remaining at Sending Dept: X pcs'."
+    },
+    "new_fabric_dialog": {
+      "path": "frontend/src/components/fabrics/NewFabricDialog.tsx",
+      "description": "Modal to register new fabric purchase: Fabric Name (e.g. Shadow, Japanese, Oxford), Total Meters, Supplier, Cost per Meter (optional), and Date."
+    },
+    "cutting_lot_dialog": {
+      "path": "frontend/src/components/cutting/CuttingLotDialog.tsx",
+      "description": "Modal to cut fabric into pieces: Select available fabric, Enter meters consumed, Total cut pieces, and Size breakdown inputs (M count, L count, XL count, XXL count)."
+    },
+    "movement_history_table": {
+      "path": "frontend/src/components/history/MovementHistoryTable.tsx",
+      "description": "Audit log table showing Timestamp, Lot ID, Fabric, From Dept, To Dept, Sent Qty, Received Qty, Shortfall Retained, and Notes."
+    }
+  },
+  "motion": {
+    "transitions": "transition-colors duration-150 ease-in-out, transition-opacity duration-150 ease-in-out",
+    "modals": "motion.div with opacity and scale from 0.98 to 1.0 (duration 0.2s)",
+    "table_rows": "hover:bg-slate-50 transition-colors duration-100",
+    "no_universal_transition": true
+  },
+  "accessibility": {
+    "contrast_compliance": "All surface text tokens guaranteed >= 4.5:1 ratio against their respective container backgrounds",
+    "focus_states": "focus:ring-2 focus:ring-blue-600 focus:outline-none focus:ring-offset-1",
+    "data_testids": "Strict mandatory kebab-case data-testid on every interactive button, modal trigger, tab, input, and summary cell."
+  },
+  "instructions_to_main_agent": [
+    "1. Replace index.css font imports and font variables with Manrope (Headings), IBM Plex Sans (Body), and JetBrains Mono (Numbers/Metrics/IDs).",
+    "2. Implement backend models and MongoDB collections for: `fabrics` (id, name, total_meters, available_meters, purchases), `lots` (id, lot_number, fabric_id, fabric_name, meters_used, total_pieces_cut, size_breakdown: {M, L, XL, etc}, department_stocks: {cutting: N, fabrication: N, cast: N, pressing: N, shop: N}, status, created_at), and `movements` (id, lot_id, lot_number, fabric_name, from_department, to_department, sent_quantity, received_quantity, shortfall_retained, timestamp, notes).",
+    "3. Seed rich realistic data in backend/seed.py: Fabric 'Shadow' (500m bought, 900 pieces cut into LOT-SHD-001, moved to Fabrication (900), Cast (872 received, 28 left at Fab), Pressing (870 received, 2 left at Cast), Shop (300 received, 570 left at Pressing)), plus 'Japanese' fabric (700m bought, 1100 cut, 700 at pressing, 400 at fabrication).",
+    "4. Build a cohesive Dashboard matrix view displaying each Fabric/Lot row with exact column counts at Cutting, Fabrication, Cast, Pressing, and Shop, plus a top KPI row showing Total Fabric Stock (Meters), Total In-Process Pieces, and Total Shop Ready Pieces.",
+    "5. Provide quick action buttons in header and table rows to trigger the Move Lot Dialog, Cut Fabric Dialog, and New Fabric Purchase Dialog with instant optimistic React Query updates.",
+    "6. Include a Movement History Log with clear shortfall calculation indicators (e.g. badge showing '-28 pcs retained at Fabrication').",
+    "7. Ensure all buttons, inputs, dialogs, and table cells have role-based data-testid attributes for testing."
+  ]
+}

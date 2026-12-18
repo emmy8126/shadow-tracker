@@ -1,11 +1,34 @@
 import { Routes, Route } from "react-router-dom";
-import Home from "@/pages/Home";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import RequireSignIn from "@/components/auth/RequireSignIn";
+import AppShell from "@/components/AppShell";
+import { SignInPage, SignUpPage } from "@/pages/AuthPages";
+import DashboardPage from "@/pages/Dashboard";
+import LotsPage from "@/pages/Lots";
+import FabricsPage from "@/pages/Fabrics";
+import HistoryPage from "@/pages/History";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-    </Routes>
+    <ClerkAuthProvider>
+      <Routes>
+        <Route path="/sign-in/*" element={<SignInPage />} />
+        <Route path="/sign-up/*" element={<SignUpPage />} />
+        <Route
+          element={
+            <RequireSignIn>
+              <AppShell />
+            </RequireSignIn>
+          }
+        >
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/lots" element={<LotsPage />} />
+          <Route path="/fabrics" element={<FabricsPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="*" element={<DashboardPage />} />
+        </Route>
+      </Routes>
+    </ClerkAuthProvider>
   );
 }

@@ -17,6 +17,8 @@ load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
 from lib.db import client, db, ensure_indexes
+from clerk_auth import clerk_router
+from routers.production import router as production_router
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
@@ -63,7 +65,10 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
+api_router.include_router(production_router)
+
 # Include the router in the main app
+app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 app.include_router(api_router)
 
 app.add_middleware(
