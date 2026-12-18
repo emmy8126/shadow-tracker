@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowRight, Boxes, Layers, Store, Scissors, Info } from "lucide-react";
+import { ArrowRight, Boxes, Layers, Store, Scissors, Info, ShoppingBag } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import MovementTable from "@/components/MovementTable";
@@ -62,10 +62,11 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Kpi label="Fabric in factory" value={d ? fmt(d.fabric_meters) : dash} unit="m" icon={Layers} testid="kpi-fabric-meters" />
         <Kpi label="In production" value={d ? fmt(d.in_process_pieces) : dash} unit="pcs" icon={Scissors} testid="kpi-in-process" />
         <Kpi label="At shop" value={d ? fmt(d.shop_pieces) : dash} unit="pcs" icon={Store} testid="kpi-shop" />
+        <Kpi label="Sold" value={d ? fmt(d.sold_pieces) : dash} unit="pcs" icon={ShoppingBag} testid="kpi-sold" />
         <Kpi label="Lots" value={d ? fmt(d.lot_count) : dash} unit={d && d.cutting_in_progress ? `lots · ${d.cutting_in_progress} cutting` : "lots"} icon={Boxes} testid="kpi-lots" />
       </section>
 

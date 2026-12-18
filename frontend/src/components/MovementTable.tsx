@@ -1,5 +1,8 @@
 import { format } from "date-fns";
-import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Tag as TagIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import UndoButton from "@/components/UndoButton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DEPT_LABEL, DEPT_STYLE, fmt } from "@/lib/departments";
 import type { Movement } from "@/lib/types";
@@ -10,7 +13,7 @@ function Dept({ d }: { d: string | null }) {
   return <span className={cn("rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap", DEPT_STYLE[d])}>{DEPT_LABEL[d] ?? d}</span>;
 }
 
-const TYPE_LABEL = { purchase: "Fabric batch in", cut: "Sent for cutting", pieces: "Pieces cut", move: "Moved" } as const;
+const TYPE_LABEL = { purchase: "Fabric batch in", cut: "Sent for cutting", pieces: "Pieces cut", move: "Moved", sale: "Sold", undo: "Undo" } as const;
 
 export default function MovementTable({ rows, compact = false, loading = false }: { rows: Movement[]; compact?: boolean; loading?: boolean }) {
   if (loading)
@@ -36,11 +39,12 @@ export default function MovementTable({ rows, compact = false, loading = false }
           <TableHead className="text-right">Qty</TableHead>
           <TableHead className="text-right">Left behind</TableHead>
           {!compact && <TableHead>Notes</TableHead>}
+          {!compact && <TableHead className="w-0" />}
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((m) => (
-          <TableRow key={m.id} className="hover:bg-slate-50 transition-colors duration-100" data-testid={`movement-row-${m.id}`}>
+          <TableRow key={m.id} className={cn("hover:bg-slate-50 transition-colors duration-100", m.undone && "opacity-50 line-through decoration-slate-400")} data-testid={`movement-row-${m.id}`}>
             <TableCell className="font-mono text-xs whitespace-nowrap">{format(new Date(m.created_at), "dd MMM yyyy, HH:mm")}</TableCell>
             <TableCell className="text-sm whitespace-nowrap">{TYPE_LABEL[m.type]}</TableCell>
             <TableCell className="whitespace-nowrap">
@@ -69,7 +73,19 @@ export default function MovementTable({ rows, compact = false, loading = false }
                 <span className="text-muted-foreground text-xs">—</span>
               )}
             </TableCell>
-            {!compact && <TableCell className="text-xs text-muted-foreground max-w-[260px]">{m.notes || "—"}</TableCell>}
+            {!compact && <TableCell className="text-xs text-muted-foreground max-w-[260px]">{m.undone ? "Undone · " : ""}{m.notes || (m.undone ? "" : "—")}</TableCell>}
+            {!compact && (
+              <TableCell className="whitespace-nowrap no-underline">
+                <div className="flex items-center gap-1 justify-end">
+                  {m.type === "move" && !m.undone && (
+                    <Link to={`/print/tags?movement=${m.id}`} className={buttonVariants({ variant: "ghost", size: "xs" })} data-testid={`movement-tag-link-${m.id}`}>
+                      <TagIcon className="size-3.5" /> Tag
+                    </Link>
+                  )}
+                  {(m.type === "move" || m.type === "sale" || m.type === "pieces") && !m.undone && <UndoButton m={m} />}
+                </div>
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

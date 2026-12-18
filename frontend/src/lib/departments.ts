@@ -10,6 +10,7 @@ export const DEPT_LABEL: Record<string, string> = {
   cast: "Cast",
   pressing: "Pressing",
   shop: "Shop",
+  sold: "Sold",
 };
 
 export const DEPT_STYLE: Record<string, string> = {
@@ -19,6 +20,7 @@ export const DEPT_STYLE: Record<string, string> = {
   cast: "bg-purple-100 text-purple-800",
   pressing: "bg-amber-100 text-amber-900",
   shop: "bg-green-100 text-green-800",
+  sold: "bg-emerald-700 text-white",
 };
 
 export const DEPT_BAR: Record<string, string> = {

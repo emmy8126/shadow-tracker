@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ArrowLeftRight, ClipboardEdit, Scissors } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { ArrowLeftRight, ClipboardEdit, Printer, Scissors, ShoppingBag, Tag as TagIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
 import EnterPiecesDialog from "@/components/dialogs/EnterPiecesDialog";
+import SellDialog from "@/components/dialogs/SellDialog";
 import { apiGet } from "@/lib/api";
 import { DEPARTMENTS, DEPT_BAR, DEPT_LABEL, DEPT_STYLE, fmt } from "@/lib/departments";
 import type { Lot } from "@/lib/types";
@@ -55,6 +57,11 @@ export default function LotsPage() {
                       {fmt(lot.total_pieces)} pcs cut
                     </span>
                   )}
+                  {lot.sold > 0 && (
+                    <span className="rounded-full bg-emerald-700 text-white px-2.5 py-0.5 text-xs font-medium" data-testid={`lot-sold-${lot.cut_no}`}>
+                      {fmt(lot.sold)} sold
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">
                   {fmt(lot.meters_used)} m of {lot.fabric_name} (batch {lot.batch_no}) · cutter: {lot.cutter_name || "—"} · {format(new Date(lot.created_at), "dd MMM yyyy")}
@@ -69,6 +76,15 @@ export default function LotsPage() {
                   </div>
                 )}
               </div>
+              {lot.units.length > 0 && (
+                <Link
+                  to={`/print/tags?units=${lot.units.map((u) => u.id).join(",")}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  data-testid={`lot-print-tags-${lot.cut_no}`}
+                >
+                  <Printer className="size-4" /> Print tags
+                </Link>
+              )}
               {lot.status === "cutting" && (
                 <EnterPiecesDialog
                   lot={lot}
@@ -117,7 +133,21 @@ export default function LotsPage() {
                           <TableCell className="text-sm whitespace-nowrap">{u.fab_code ? `${u.fab_code} · ${u.fab_name}` : "—"}</TableCell>
                           <TableCell className="text-sm whitespace-nowrap">{u.cast_code ? `${u.cast_code} · ${u.cast_name}` : "—"}</TableCell>
                           <TableCell className="text-right font-mono font-semibold">{fmt(u.quantity)}</TableCell>
-                          <TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="flex items-center gap-1 justify-end">
+                            <Link to={`/print/tags?units=${u.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })} data-testid={`unit-tag-link-${slug(u.full_code)}-${u.department}`}>
+                              <TagIcon className="size-3.5" /> Tag
+                            </Link>
+                            {u.department === "shop" && (
+                              <SellDialog
+                                unit={u}
+                                trigger={
+                                  <Button variant="outline" size="sm" data-testid={`unit-sell-button-${slug(u.full_code)}`}>
+                                    <ShoppingBag className="size-3.5" /> Sell
+                                  </Button>
+                                }
+                              />
+                            )}
                             {u.department !== "shop" && (
                               <MoveStockDialog
                                 unitId={u.id}
@@ -128,6 +158,7 @@ export default function LotsPage() {
                                 }
                               />
                             )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

@@ -28,7 +28,7 @@ owner_router = APIRouter(dependencies=[Depends(require_owner)])
 cron_router = APIRouter()
 
 SEND_TIME = "20:00"
-LABEL = {"factory": "Factory", "cutting": "Cutting", "fabrication": "Fabrication", "cast": "Cast",
+LABEL = {"sold": "Sold", "factory": "Factory", "cutting": "Cutting", "fabrication": "Fabrication", "cast": "Cast",
          "pressing": "Pressing", "shop": "Shop"}
 _last_manual_send: dict[str, float] = {}
 
@@ -67,7 +67,8 @@ async def build_summary_html(day: str) -> tuple[str, str]:
     th = 'style="padding:6px 10px;background:#F1F5F9;font-size:12px;color:#475569;text-align:left"'
     thr = 'style="padding:6px 10px;background:#F1F5F9;font-size:12px;color:#475569;text-align:right"'
 
-    moved_total = sum(int(m["quantity"]) for m in moves if m["type"] == "move")
+    moved_total = sum(int(m["quantity"]) for m in moves if m["type"] == "move" and not m.get("undone"))
+    sold_total = sum(int(m["quantity"]) for m in moves if m["type"] == "sale" and not m.get("undone"))
     if moves:
         mv_rows = "".join(
             f"<tr><td {td}>{escape(m.get('to_code') or m.get('cut_no') or '—')}<br>{escape(m['item_name'])}{(' · ' + escape(m['worker_name'])) if m.get('worker_name') else ''}</td>"
@@ -103,7 +104,7 @@ async def build_summary_html(day: str) -> tuple[str, str]:
         f'<div style="font-size:11px;letter-spacing:2px">{escape(EMAIL_FROM_NAME.upper())}</div>'
         f'<div style="font-size:20px;font-weight:bold;margin-top:6px">Daily summary &middot; {escape(nice_day)}</div></td></tr>'
         f'<tr><td style="padding:20px 24px">'
-        f'<p style="font-size:14px;color:#121826;margin:0 0 16px">{len(moves)} entries today &middot; <strong>{_n(moved_total)} pcs moved</strong> between departments.</p>'
+        f'<p style="font-size:14px;color:#121826;margin:0 0 16px">{len(moves)} entries today &middot; <strong>{_n(moved_total)} pcs moved</strong> between departments &middot; <strong>{_n(sold_total)} pcs sold</strong> at the shop.</p>'
         f'<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s movements</h3>{moves_html}'
         f'<h3 style="font-size:15px;color:#121826;margin:24px 0 8px">Stock left in each department (pcs)</h3>{stock_html}'
         f'<p style="font-size:13px;color:#4B5563;margin:16px 0 0">Fabric in factory: {fabric_html}</p>'
@@ -207,13 +208,13 @@ async def export_excel():
     ws = wb.create_sheet("Movement History")
     header(ws, ["Date & time", "Action", "Cut No", "Item", "From", "To", "From code", "To code", "Person", "Quantity", "Unit",
                "Available before", "Left behind", "Notes"])
-    kinds = {"purchase": "Fabric bought", "cut": "Cutting started", "pieces": "Pieces entered", "move": "Moved"}
+    kinds = {"purchase": "Fabric bought", "cut": "Cutting started", "pieces": "Pieces entered", "move": "Moved", "sale": "Sold", "undo": "Undo"}
     for m in await db.movements.find({}, {"_id": 0}).sort("created_at", -1).to_list(20000):
         ws.append([
             m["created_at"].replace(tzinfo=timezone.utc).astimezone(tz).strftime("%Y-%m-%d %H:%M"),
             kinds.get(m["type"], m["type"]), m.get("cut_no") or "", m["item_name"],
             LABEL.get(m.get("from_department") or "", ""), LABEL.get(m.get("to_department") or "", ""),
-            m.get("from_code") or "", m.get("to_code") or "", m.get("worker_name", ""),
+            m.get("from_code") or "", m.get("to_code") or "", m.get("worker_name", "") + (" (undone)" if m.get("undone") else ""),
             m["quantity"], m["unit"], m.get("available_before"), m.get("left_at_from"), m.get("notes", ""),
         ])
 

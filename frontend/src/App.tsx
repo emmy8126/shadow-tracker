@@ -9,6 +9,7 @@ import FabricsPage from "@/pages/Fabrics";
 import HistoryPage from "@/pages/History";
 import ReportsPage from "@/pages/Reports";
 import TeamPage from "@/pages/Team";
+import PrintTagsPage from "@/pages/PrintTags";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -17,6 +18,14 @@ export default function App() {
       <Routes>
         <Route path="/sign-in/*" element={<SignInPage />} />
         <Route path="/sign-up/*" element={<SignUpPage />} />
+        <Route
+          path="/print/tags"
+          element={
+            <RequireSignIn>
+              <PrintTagsPage />
+            </RequireSignIn>
+          }
+        />
         <Route
           element={
             <RequireSignIn>

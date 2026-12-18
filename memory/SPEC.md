@@ -38,3 +38,9 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - GET/PUT /api/reports/summary-settings {enabled}; POST /api/reports/send-summary-now (1/min rate limit).
 - GET /api/reports/export.xlsx — sheets: Department Stock, Lots, Batch Codes, Fabric, Movement History.
 - Frontend /reports page; Download Excel also on /history.
+
+## v3 additions
+- Shop sales: POST /api/stock-units/{id}/sell {quantity, notes} (shop units only) → movement type "sale", lots.sold += qty. Dashboard sold_pieces KPI.
+- Undo: POST /api/movements/{id}/undo for move | sale | pieces. Marks original undone=true, logs a type "undo" movement. Move undo needs the pieces still at the destination (else 400 "undo the later moves first"); pieces undo only if nothing left Cutting (lot back to status cutting).
+- People report: GET /api/reports/workers?role=fabrication|cast → given, returned (moved to next dept), pending (still with them = shortfall), return_pct, pending_since, pending_codes. Excludes undone moves. Shown on /reports.
+- Bundle tags: GET /api/tags?movement_id=&unit_ids=a,b → printable slips at /print/tags?movement=ID or ?units=ids (outside AppShell). Move response is now MoveResult {unit, movement_id}; toast offers "Print tag".

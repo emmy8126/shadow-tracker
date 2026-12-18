@@ -82,6 +82,7 @@ export interface Lot {
   meters_used: number;
   status: "cutting" | "cut";
   total_pieces: number;
+  sold: number;
   sizes: SizeCount[];
   created_at: string;
   completed_at: string | null;
@@ -109,7 +110,7 @@ export interface MoveCreate {
 
 export interface Movement {
   id: string;
-  type: "purchase" | "cut" | "pieces" | "move";
+  type: "purchase" | "cut" | "pieces" | "move" | "sale" | "undo";
   lot_id: string | null;
   cut_no: string | null;
   batch_no: string | null;
@@ -119,12 +120,57 @@ export interface Movement {
   from_code: string | null;
   to_code: string | null;
   worker_name: string;
+  worker_id: string;
   quantity: number;
   unit: "pcs" | "m";
   available_before: number | null;
   left_at_from: number | null;
   notes: string;
+  undone: boolean;
+  undo_of: string | null;
   created_at: string;
+}
+
+export interface MoveResult {
+  unit: StockUnit;
+  movement_id: string;
+}
+
+export interface SellCreate {
+  quantity: number;
+  notes: string;
+}
+
+export interface Tag {
+  full_code: string;
+  item_name: string;
+  department: string;
+  quantity: number;
+  batch_no: string;
+  cut_no: string;
+  fabric_name: string;
+  cutter_name: string;
+  fab_code: string;
+  fab_name: string;
+  cast_code: string;
+  cast_name: string;
+  sizes: SizeCount[];
+  notes: string;
+  date: string;
+}
+
+export interface WorkerReportRow {
+  worker_id: string;
+  name: string;
+  code: string;
+  active: boolean;
+  given: number;
+  returned: number;
+  pending: number;
+  return_pct: number;
+  last_given: string | null;
+  pending_since: string | null;
+  pending_codes: string[];
 }
 
 export interface ItemStockRow {
@@ -151,6 +197,7 @@ export interface Dashboard {
   shop_pieces: number;
   lot_count: number;
   cutting_in_progress: number;
+  sold_pieces: number;
   departments: DepartmentSummary[];
   rows: ItemStockRow[];
   recent: Movement[];

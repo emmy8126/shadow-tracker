@@ -8,7 +8,7 @@ Department = Literal["cutting", "fabrication", "cast", "pressing", "shop"]
 DEPARTMENTS: list[str] = ["cutting", "fabrication", "cast", "pressing", "shop"]
 WorkerRole = Literal["cutting", "fabrication", "cast"]
 ROLE_PREFIX = {"cutting": "CT", "fabrication": "F", "cast": "CA"}
-MovementType = Literal["purchase", "cut", "pieces", "move"]
+MovementType = Literal["purchase", "cut", "pieces", "move", "sale", "undo"]
 LotStatus = Literal["cutting", "cut"]
 
 
@@ -106,6 +106,7 @@ class Lot(BaseModel):
     meters_used: float
     status: LotStatus = "cutting"
     total_pieces: int = 0
+    sold: int = 0
     sizes: list[SizeCount] = []
     created_at: datetime = Field(default_factory=now_utc)
     completed_at: Optional[datetime] = None
@@ -146,12 +147,57 @@ class Movement(BaseModel):
     from_code: Optional[str] = None
     to_code: Optional[str] = None
     worker_name: str = ""
+    worker_id: str = ""
     quantity: float
     unit: Literal["pcs", "m"]
     available_before: Optional[float] = None
     left_at_from: Optional[float] = None
     notes: str = ""
+    undone: bool = False
+    undo_of: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
+
+
+class MoveResult(BaseModel):
+    unit: StockUnit
+    movement_id: str
+
+
+class SellCreate(BaseModel):
+    quantity: int = Field(gt=0)
+    notes: str = ""
+
+
+class Tag(BaseModel):
+    full_code: str
+    item_name: str
+    department: str
+    quantity: int
+    batch_no: str
+    cut_no: str
+    fabric_name: str = ""
+    cutter_name: str = ""
+    fab_code: str = ""
+    fab_name: str = ""
+    cast_code: str = ""
+    cast_name: str = ""
+    sizes: list[SizeCount] = []
+    notes: str = ""
+    date: datetime
+
+
+class WorkerReportRow(BaseModel):
+    worker_id: str
+    name: str
+    code: str
+    active: bool
+    given: int
+    returned: int
+    pending: int
+    return_pct: float
+    last_given: Optional[datetime] = None
+    pending_since: Optional[datetime] = None
+    pending_codes: list[str] = []
 
 
 # ---------- Dashboard ----------
@@ -180,6 +226,7 @@ class Dashboard(BaseModel):
     shop_pieces: int
     lot_count: int
     cutting_in_progress: int
+    sold_pieces: int
     departments: list[DepartmentSummary]
     rows: list[ItemStockRow]
     recent: list[Movement]

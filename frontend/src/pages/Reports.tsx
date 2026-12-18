@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import ExportExcelButton from "@/components/ExportExcelButton";
+import WorkerReport from "@/components/WorkerReport";
 import { apiGet, apiPost, apiPut } from "@/lib/api";
 import { errorText } from "@/lib/departments";
 import type { SendSummaryResult, SummarySettings, SummarySettingsUpdate } from "@/lib/types";
@@ -43,6 +44,8 @@ export default function ReportsPage() {
         <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Reports</p>
         <h1 className="text-3xl font-extrabold tracking-tight mt-1">Summaries &amp; exports</h1>
       </div>
+
+      <WorkerReport />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <section className="rounded-lg border bg-white p-6 space-y-5 animate-rise" data-testid="daily-summary-card">
@@ -93,14 +96,15 @@ export default function ReportsPage() {
             </div>
             <div>
               <h2 className="text-lg font-bold">Excel export</h2>
-              <p className="text-sm text-muted-foreground">One spreadsheet with four sheets:</p>
+              <p className="text-sm text-muted-foreground">One spreadsheet with five sheets:</p>
             </div>
           </div>
           <ul className="text-sm space-y-1.5 list-disc pl-5">
             <li><strong>Department Stock</strong> — pieces of each item in every department</li>
             <li><strong>Lots</strong> — every lot with sizes and where its pieces sit</li>
+            <li><strong>Batch Codes</strong> — every full batch code, where it is and who has it</li>
             <li><strong>Fabric</strong> — meters bought, used and available</li>
-            <li><strong>Movement History</strong> — every purchase, cut and move</li>
+            <li><strong>Movement History</strong> — every purchase, cut, move, sale and undo</li>
           </ul>
           <ExportExcelButton variant="default" testid="reports-export-excel-button" />
         </section>

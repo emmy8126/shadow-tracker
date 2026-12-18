@@ -21,9 +21,13 @@ from models.production import (
     LotView,
     Movement,
     MoveCreate,
+    MoveResult,
     NextCode,
     PiecesCreate,
+    SellCreate,
     StockUnit,
+    Tag,
+    WorkerReportRow,
     Worker,
     WorkerCreate,
     WorkerUpdate,
@@ -256,7 +260,7 @@ async def list_stock_units(department: str | None = None):
     return [StockUnit(**_aware(d)) for d in docs]
 
 
-@router.post("/stock-units/{unit_id}/move", response_model=StockUnit)
+@router.post("/stock-units/{unit_id}/move", response_model=MoveResult)
 async def move_unit(unit_id: str, body: MoveCreate):
     u = await db.stock_units.find_one({"id": unit_id}, {"_id": 0})
     if not u:
@@ -268,13 +272,14 @@ async def move_unit(unit_id: str, body: MoveCreate):
     dest = {k: u.get(k, "") for k in ("lot_id", "item_name", "batch_no", "cut_no", "fab_code", "fab_name",
                                        "fab_worker_id", "cast_code", "cast_name", "cast_worker_id")}
     worker_name = ""
+    worker_id = ""
     if dst in ("fabrication", "cast"):
         w = await db.workers.find_one({"id": body.worker_id, "role": dst, "active": True}, {"_id": 0})
         if not w:
             raise HTTPException(400, f"Choose who receives the pieces in {dst}")
         prefix = "fab" if dst == "fabrication" else "cast"
         dest.update({f"{prefix}_code": w["code"], f"{prefix}_name": w["name"], f"{prefix}_worker_id": w["id"]})
-        worker_name = w["name"]
+        worker_name, worker_id = w["name"], w["id"]
     dest_code = full_code(dest["batch_no"], dest["cut_no"], dest["fab_code"], dest["cast_code"])
     available = u["quantity"]
     res = await db.stock_units.update_one(
@@ -289,13 +294,172 @@ async def move_unit(unit_id: str, body: MoveCreate):
              exclude={"quantity", "updated_at"})}},
         upsert=True, projection={"_id": 0}, return_document=ReturnDocument.AFTER,
     )
-    await db.movements.insert_one(
-        Movement(type="move", lot_id=u["lot_id"], cut_no=u["cut_no"], batch_no=u["batch_no"], item_name=u["item_name"],
-                 from_department=src, to_department=dst, from_code=u["full_code"], to_code=dest_code,
-                 worker_name=worker_name, quantity=body.quantity, unit="pcs", available_before=available,
-                 left_at_from=available - body.quantity, notes=body.notes).model_dump()
+    mv = Movement(type="move", lot_id=u["lot_id"], cut_no=u["cut_no"], batch_no=u["batch_no"], item_name=u["item_name"],
+                  from_department=src, to_department=dst, from_code=u["full_code"], to_code=dest_code,
+                  worker_name=worker_name, worker_id=worker_id, quantity=body.quantity, unit="pcs", available_before=available,
+                  left_at_from=available - body.quantity, notes=body.notes)
+    await db.movements.insert_one(mv.model_dump())
+    return MoveResult(unit=StockUnit(**_aware(target)), movement_id=mv.id)
+
+
+@router.post("/stock-units/{unit_id}/sell", response_model=StockUnit)
+async def sell_unit(unit_id: str, body: SellCreate):
+    u = await db.stock_units.find_one({"id": unit_id}, {"_id": 0})
+    if not u:
+        raise HTTPException(404, "Stock not found")
+    if u["department"] != "shop":
+        raise HTTPException(400, "Only pieces at the Shop can be sold")
+    res = await db.stock_units.find_one_and_update(
+        {"id": unit_id, "quantity": {"$gte": body.quantity}},
+        {"$inc": {"quantity": -body.quantity}, "$set": {"updated_at": now_utc()}},
+        projection={"_id": 0}, return_document=ReturnDocument.AFTER,
     )
-    return StockUnit(**_aware(target))
+    if not res:
+        raise HTTPException(400, f"Only {u['quantity']} pcs at the Shop")
+    await db.lots.update_one({"id": u["lot_id"]}, {"$inc": {"sold": body.quantity}})
+    await db.movements.insert_one(
+        Movement(type="sale", lot_id=u["lot_id"], cut_no=u["cut_no"], batch_no=u["batch_no"], item_name=u["item_name"],
+                 from_department="shop", to_department="sold", from_code=u["full_code"], to_code=u["full_code"],
+                 quantity=body.quantity, unit="pcs", available_before=u["quantity"], left_at_from=res["quantity"],
+                 notes=body.notes).model_dump()
+    )
+    return StockUnit(**_aware(res))
+
+
+# ---------- Undo ----------
+
+async def _unit(lot_id: str, code: str | None, dept: str | None) -> dict | None:
+    return await db.stock_units.find_one({"lot_id": lot_id, "full_code": code, "department": dept}, {"_id": 0})
+
+
+@router.post("/movements/{movement_id}/undo", response_model=Movement)
+async def undo_movement(movement_id: str):
+    m = await db.movements.find_one({"id": movement_id}, {"_id": 0})
+    if not m:
+        raise HTTPException(404, "Entry not found")
+    if m["type"] not in ("move", "sale", "pieces"):
+        raise HTTPException(400, "This entry cannot be undone")
+    claimed = await db.movements.find_one_and_update({"id": movement_id, "undone": {"$ne": True}}, {"$set": {"undone": True}})
+    if not claimed:
+        raise HTTPException(400, "This entry was already undone")
+    qty = int(m["quantity"])
+    try:
+        if m["type"] == "move":
+            dest = await _unit(m["lot_id"], m["to_code"], m["to_department"])
+            src = await _unit(m["lot_id"], m["from_code"], m["from_department"])
+            if not dest or not src:
+                raise HTTPException(400, "Stock for this entry no longer exists")
+            ok = await db.stock_units.update_one({"id": dest["id"], "quantity": {"$gte": qty}},
+                                                 {"$inc": {"quantity": -qty}, "$set": {"updated_at": now_utc()}})
+            if ok.modified_count == 0:
+                raise HTTPException(400, f"Only {dest['quantity']} of these pcs are still at {m['to_department']} — "
+                                         f"undo the later moves first")
+            await db.stock_units.update_one({"id": src["id"]}, {"$inc": {"quantity": qty}, "$set": {"updated_at": now_utc()}})
+            back = Movement(type="undo", lot_id=m["lot_id"], cut_no=m.get("cut_no"), batch_no=m.get("batch_no"),
+                            item_name=m["item_name"], from_department=m["to_department"], to_department=m["from_department"],
+                            from_code=m["to_code"], to_code=m["from_code"], quantity=qty, unit="pcs", undo_of=movement_id,
+                            notes=f"Undo: {qty} pcs back to {m['from_department']}")
+        elif m["type"] == "sale":
+            src = await _unit(m["lot_id"], m["from_code"], "shop")
+            if not src:
+                raise HTTPException(400, "Stock for this entry no longer exists")
+            await db.stock_units.update_one({"id": src["id"]}, {"$inc": {"quantity": qty}, "$set": {"updated_at": now_utc()}})
+            await db.lots.update_one({"id": m["lot_id"]}, {"$inc": {"sold": -qty}})
+            back = Movement(type="undo", lot_id=m["lot_id"], cut_no=m.get("cut_no"), batch_no=m.get("batch_no"),
+                            item_name=m["item_name"], from_department="sold", to_department="shop",
+                            from_code=m["from_code"], to_code=m["from_code"], quantity=qty, unit="pcs", undo_of=movement_id,
+                            notes=f"Undo sale: {qty} pcs back to shop")
+        else:  # pieces entered at cutting
+            others = await db.stock_units.count_documents({"lot_id": m["lot_id"], "department": {"$ne": "cutting"}, "quantity": {"$gt": 0}})
+            unit = await _unit(m["lot_id"], m["to_code"], "cutting")
+            if others or not unit or unit["quantity"] != qty:
+                raise HTTPException(400, "Some pieces already left Cutting — undo those moves first")
+            await db.stock_units.update_one({"id": unit["id"], "quantity": qty}, {"$set": {"quantity": 0, "updated_at": now_utc()}})
+            await db.lots.update_one({"id": m["lot_id"]}, {"$set": {"status": "cutting", "sizes": [], "total_pieces": 0, "completed_at": None}})
+            back = Movement(type="undo", lot_id=m["lot_id"], cut_no=m.get("cut_no"), batch_no=m.get("batch_no"),
+                            item_name=m["item_name"], from_department="cutting", to_department="cutting",
+                            from_code=m["to_code"], to_code=m["to_code"], quantity=qty, unit="pcs", undo_of=movement_id,
+                            notes="Undo: piece count removed, lot back to cutting in progress")
+    except HTTPException:
+        await db.movements.update_one({"id": movement_id}, {"$set": {"undone": False}})
+        raise
+    await db.movements.insert_one(back.model_dump())
+    return back
+
+
+# ---------- Tags ----------
+
+def _tag_from_unit(u: dict, lot: dict, qty: int, date, notes: str = "") -> Tag:
+    return Tag(full_code=u["full_code"], item_name=u["item_name"], department=u["department"], quantity=qty,
+               batch_no=u["batch_no"], cut_no=u["cut_no"], fabric_name=lot.get("fabric_name", ""), cutter_name=lot.get("cutter_name", ""),
+               fab_code=u.get("fab_code", ""), fab_name=u.get("fab_name", ""), cast_code=u.get("cast_code", ""),
+               cast_name=u.get("cast_name", ""), sizes=lot.get("sizes", []), notes=notes, date=date)
+
+
+@router.get("/tags", response_model=list[Tag])
+async def tags(unit_ids: str = "", movement_id: str = ""):
+    out: list[Tag] = []
+    if movement_id:
+        m = await db.movements.find_one({"id": movement_id, "type": "move"}, {"_id": 0})
+        if not m:
+            raise HTTPException(404, "Movement not found")
+        u = await _unit(m["lot_id"], m["to_code"], m["to_department"])
+        lot = await db.lots.find_one({"id": m["lot_id"]}, {"_id": 0}) or {}
+        if u:
+            out.append(_tag_from_unit(u, lot, int(m["quantity"]), _aware(m)["created_at"], m.get("notes", "")))
+    ids = [i for i in unit_ids.split(",") if i]
+    if ids:
+        units = await db.stock_units.find({"id": {"$in": ids}}, {"_id": 0}).to_list(500)
+        lots = {l["id"]: l for l in await db.lots.find({"id": {"$in": [u["lot_id"] for u in units]}}, {"_id": 0}).to_list(500)}
+        order = {i: n for n, i in enumerate(ids)}
+        for u in sorted(units, key=lambda x: order.get(x["id"], 0)):
+            out.append(_tag_from_unit(u, lots.get(u["lot_id"], {}), u["quantity"], now_utc()))
+    return out
+
+
+# ---------- Worker report ----------
+
+@router.get("/reports/workers", response_model=list[WorkerReportRow])
+async def worker_report(role: str = "fabrication"):
+    if role not in ("fabrication", "cast"):
+        raise HTTPException(400, "Role must be fabrication or cast")
+    key = "fab_worker_id" if role == "fabrication" else "cast_worker_id"
+    nxt = DEPARTMENTS[DEPARTMENTS.index(role) + 1]
+    units = await db.stock_units.find({key: {"$nin": ["", None]}}, {"_id": 0}).to_list(50000)
+    owner_of = {(u["lot_id"], u["full_code"], u["department"]): u[key] for u in units}
+    rows: dict[str, dict] = {}
+    for w in await db.workers.find({"role": role}, {"_id": 0}).sort("code", 1).to_list(1000):
+        rows[w["id"]] = {"worker_id": w["id"], "name": w["name"], "code": w["code"], "active": w.get("active", True),
+                         "given": 0, "returned": 0, "pending": 0, "last_given": None, "pending_since": None, "pending_codes": []}
+    moves = await db.movements.find({"type": "move", "undone": {"$ne": True},
+                                     "$or": [{"to_department": role}, {"from_department": role, "to_department": nxt}]},
+                                    {"_id": 0}).sort("created_at", 1).to_list(50000)
+    first_given: dict[tuple, object] = {}
+    for m in moves:
+        _aware(m)
+        if m["to_department"] == role:
+            wid = owner_of.get((m["lot_id"], m["to_code"], role))
+            if wid in rows:
+                rows[wid]["given"] += int(m["quantity"])
+                rows[wid]["last_given"] = m["created_at"]
+                first_given.setdefault((m["lot_id"], m["to_code"]), m["created_at"])
+        else:
+            wid = owner_of.get((m["lot_id"], m["from_code"], role))
+            if wid in rows:
+                rows[wid]["returned"] += int(m["quantity"])
+    for u in units:
+        if u["department"] == role and u["quantity"] > 0 and u[key] in rows:
+            r = rows[u[key]]
+            r["pending"] += u["quantity"]
+            r["pending_codes"].append(f"{u['full_code']} ({u['quantity']})")
+            since = first_given.get((u["lot_id"], u["full_code"]))
+            if since and (r["pending_since"] is None or since < r["pending_since"]):
+                r["pending_since"] = since
+    out = []
+    for r in rows.values():
+        r["return_pct"] = round(100 * r["returned"] / r["given"], 1) if r["given"] else 0.0
+        out.append(WorkerReportRow(**r))
+    return out
 
 
 # ---------- History & dashboard ----------
@@ -336,6 +500,8 @@ async def dashboard():
         shop_pieces=departments[-1].total,
         lot_count=await db.lots.count_documents({}),
         cutting_in_progress=await db.lots.count_documents({"status": "cutting"}),
+        sold_pieces=sum(int(m["quantity"]) for m in await db.movements.find(
+            {"type": "sale", "undone": {"$ne": True}}, {"_id": 0, "quantity": 1}).to_list(100000)),
         departments=departments,
         rows=rows,
         recent=recent,

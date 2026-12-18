@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
@@ -11,13 +11,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiGet, apiPost } from "@/lib/api";
 import { DEPT_LABEL, DEPT_STYLE, errorText, fmt, nextDept } from "@/lib/departments";
-import type { MoveCreate, StockUnit, Worker } from "@/lib/types";
+import type { MoveCreate, MoveResult, StockUnit, Worker } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const unitLabel = (u: StockUnit) => `${u.full_code} · ${u.item_name} · ${DEPT_LABEL[u.department]} · ${fmt(u.quantity)} pcs`;
 
 export default function MoveStockDialog({ trigger, unitId: presetUnit }: { trigger: ReactElement; unitId?: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [unitId, setUnitId] = useState(presetUnit ?? "");
   const [workerId, setWorkerId] = useState("");
@@ -40,9 +41,13 @@ export default function MoveStockDialog({ trigger, unitId: presetUnit }: { trigg
   if (unit && dst === "cast") newCode = [unit.batch_no, unit.cut_no, unit.fab_code, worker?.code ?? "CA-?"].filter(Boolean).join("/");
 
   const m = useMutation({
-    mutationFn: (body: MoveCreate) => apiPost<StockUnit>(`/stock-units/${unitId}/move`, body),
-    onSuccess: (u) => {
-      toast.success(`${fmt(n)} pcs received at ${DEPT_LABEL[u.department]}`, { description: `Code ${u.full_code}` });
+    mutationFn: (body: MoveCreate) => apiPost<MoveResult>(`/stock-units/${unitId}/move`, body),
+    onSuccess: ({ unit: u, movement_id }) => {
+      toast.success(`${fmt(n)} pcs received at ${DEPT_LABEL[u.department]}`, {
+        description: `Code ${u.full_code}`,
+        action: { label: "Print tag", onClick: () => navigate(`/print/tags?movement=${movement_id}`) },
+        duration: 8000,
+      });
       qc.invalidateQueries();
       setOpen(false);
       setQty("");
