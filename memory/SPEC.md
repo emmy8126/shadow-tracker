@@ -87,3 +87,6 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - GET /api/today → {date} (APP_TZ). Payment date: optional `date` (YYYY-MM-DD, not future; empty/today = now, past = 12:00 local) on ReceiveCreate, VendorPaymentCreate, PaymentCreate (fabricators), LedgerEntryCreate → stored as created_at. Frontend PaidDateField.
 - Overdue: GET /api/customers/overdue?days=30 → [{customer_id, name, phone, balance, overdue_amount, oldest_unpaid, days}]; payments clear oldest charges first (opening balance dated at customer creation, then bills). Section on /customers with 15/30/60/90 toggle + statement PDF per row.
 - Low stock: GET /api/shop/low-stock → {default_threshold (20), items[{item_name, shop, pressing, threshold, low}]}; PUT /api/shop/low-stock {item_name ("" = default), threshold (0 = off)}; stored in settings {id:"low_stock", default_threshold, thresholds{item: n}}. LowStockPanel on /department/shop.
+
+## v11 — bills without codes
+- New bill picks items by NAME only (shop stock grouped by item_name, total pcs); frontend splits the quantity across that item's shop units oldest-first into BillItemIn[] (backend unchanged). Bills list, bill PDF and statement merge lines with the same item+rate (merged_items in routers/billing.py). Money-received amount inputs enlarged.

@@ -14,6 +14,18 @@ import { errorText, fmt, money } from "@/lib/departments";
 import type { Bill } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Same item + rate shown as one line; production codes are never shown on bills. */
+function mergeItems(items: Bill["items"]) {
+  const m = new Map<string, { item_name: string; rate: number; quantity: number }>();
+  for (const i of items) {
+    const k = `${i.item_name}|${i.rate}`;
+    const e = m.get(k) ?? { item_name: i.item_name, rate: i.rate, quantity: 0 };
+    e.quantity += i.quantity;
+    m.set(k, e);
+  }
+  return [...m.values()];
+}
+
 export default function BillsPage() {
   const qc = useQueryClient();
   const [params] = useSearchParams();
@@ -85,7 +97,7 @@ export default function BillsPage() {
                   <Link to={`/bills?customer=${b.customer_id}`} className="hover:underline" data-testid={`bill-customer-link-${b.bill_no}`}>{b.customer_name}</Link>
                 </TableCell>
                 <TableCell className="text-sm">
-                  {b.items.map((i, k) => (
+                  {mergeItems(b.items).map((i, k) => (
                     <div key={k}>
                       {fmt(i.quantity)} pcs {i.item_name} <span className="text-muted-foreground font-mono text-xs">@ ₹{i.rate}</span>
                     </div>

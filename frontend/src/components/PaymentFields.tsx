@@ -49,37 +49,38 @@ export default function SplitPayments({ rows, onChange, prefix }: { rows: PartRo
   return (
     <div className="space-y-2" data-testid={`${prefix}-parts`}>
       {rows.map((r, i) => (
-        <div key={i} className="rounded-lg border p-2.5 space-y-2 bg-background" data-testid={`${prefix}-part-${i}`}>
+        <div key={i} className="rounded-lg border p-3 space-y-2 bg-background" data-testid={`${prefix}-part-${i}`}>
           <div className="flex gap-2">
             <Input
               type="number"
               min="0"
               step="0.01"
+              inputMode="decimal"
               placeholder="₹ amount"
-              className="font-mono"
+              className="font-mono h-12 text-xl md:text-xl font-semibold flex-1 min-w-0"
               value={r.amount}
               onChange={(e) => set(i, { amount: e.target.value })}
               data-testid={`${prefix}-part-${i}-amount`}
             />
-            <Select value={r.mode} onValueChange={(v: string) => set(i, { mode: v as PayMode })}>
-              <SelectTrigger className="w-40 shrink-0" data-testid={`${prefix}-part-${i}-mode`}>
-                <SelectValue>{(v) => MODE_LABEL[v as PayMode]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {MODES.map((m) => (
-                  <SelectItem key={m} value={m} data-testid={`${prefix}-part-${i}-mode-${m}`}>
-                    {MODE_LABEL[m]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="button" variant="ghost" size="icon" disabled={rows.length === 1} onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remove part" data-testid={`${prefix}-part-${i}-remove`}>
+            <Button type="button" variant="ghost" size="icon" className="h-12 w-10" disabled={rows.length === 1} onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remove part" data-testid={`${prefix}-part-${i}-remove`}>
               <Trash2 className="size-4" />
             </Button>
           </div>
+          <Select value={r.mode} onValueChange={(v: string) => set(i, { mode: v as PayMode })}>
+            <SelectTrigger className="w-full h-10" data-testid={`${prefix}-part-${i}-mode`}>
+              <SelectValue>{(v) => MODE_LABEL[v as PayMode]}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {MODES.map((m) => (
+                <SelectItem key={m} value={m} data-testid={`${prefix}-part-${i}-mode-${m}`}>
+                  {MODE_LABEL[m]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {(r.mode === "upi" || r.mode === "bank") && (
             <Select value={r.account_id} onValueChange={(v: string) => set(i, { account_id: v })}>
-              <SelectTrigger className="w-full" data-testid={`${prefix}-part-${i}-account`}>
+              <SelectTrigger className="w-full h-10" data-testid={`${prefix}-part-${i}-account`}>
                 <SelectValue>{(v) => accounts.data?.find((a) => a.id === v)?.name ?? "Into which account?"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -93,7 +94,7 @@ export default function SplitPayments({ rows, onChange, prefix }: { rows: PartRo
           )}
           {r.mode === "creditor" && (
             <Select value={r.vendor_id} onValueChange={(v: string) => set(i, { vendor_id: v })}>
-              <SelectTrigger className="w-full" data-testid={`${prefix}-part-${i}-creditor`}>
+              <SelectTrigger className="w-full h-10" data-testid={`${prefix}-part-${i}-creditor`}>
                 <SelectValue>{(v) => vendors.data?.find((x) => x.id === v)?.name ?? "Which creditor was paid?"}</SelectValue>
               </SelectTrigger>
               <SelectContent>

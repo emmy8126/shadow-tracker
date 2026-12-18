@@ -43,6 +43,17 @@ def _aware(doc: dict) -> dict:
     return doc
 
 
+def merged_items(items: list[dict]) -> list[dict]:
+    """Customer-facing bill lines: same item name + rate shown as one line (no production codes)."""
+    out: dict[tuple, dict] = {}
+    for i in items:
+        k = (i["item_name"], i["rate"])
+        e = out.setdefault(k, {"item_name": i["item_name"], "rate": i["rate"], "quantity": 0, "amount": 0.0})
+        e["quantity"] += i["quantity"]
+        e["amount"] = round(e["amount"] + i["amount"], 2)
+    return list(out.values())
+
+
 def _name_q(name: str) -> dict:
     return {"$regex": f"^{re.escape(name.strip())}$", "$options": "i"}
 
@@ -334,7 +345,7 @@ async def _statement(customer_id: str) -> Statement:
     cust = views[0]
     raw: list[tuple] = []
     for b in await db.bills.find({"customer_id": customer_id, "cancelled": False}, {"_id": 0}).to_list(5000):
-        desc = ", ".join(f"{i['quantity']} pcs {i['item_name']} @ ₹{i['rate']:g}" for i in b["items"])
+        desc = ", ".join(f"{i['quantity']} pcs {i['item_name']} @ ₹{i['rate']:g}" for i in merged_items(b["items"]))
         raw.append((_aware(b)["created_at"], "bill", b["bill_no"], desc, b["total"], 0.0))
     for r in await db.receipts.find({"customer_id": customer_id, "voided": False}, {"_id": 0}).to_list(5000):
         desc = MODE_LABEL[r["mode"]] + (f" · {r['account_name']}" if r.get("account_name") else "")
@@ -369,7 +380,7 @@ async def bill_pdf_download(bill_id: str):
         raise HTTPException(404, "Bill not found")
     views = await _customer_views({"id": b["customer_id"]})
     balance = views[0].closing_balance if views else 0
-    data = bill_pdf((await _shop()).model_dump(), _aware(b), balance)
+    data = bill_pdf((await _shop()).model_dump(), {**_aware(b), "items": merged_items(b["items"])}, balance)
     return _pdf(data, _file_name("Bill", b["bill_no"], b["customer_name"]))
 
 

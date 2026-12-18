@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,37 +16,53 @@ import { errorText, fmt, money } from "@/lib/departments";
 import type { Bill, BillCreate, CustomerView, StockUnit } from "@/lib/types";
 
 interface Row {
-  unit_id: string;
+  item: string;
   qty: string;
   rate: string;
 }
-const blank = (unit_id = ""): Row => ({ unit_id, qty: "", rate: "" });
+const blank = (item = ""): Row => ({ item, qty: "", rate: "" });
 
 export default function NewBillPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
-  const [rows, setRows] = useState<Row[]>([blank(params.get("unit") ?? "")]);
+  const [rows, setRows] = useState<Row[]>([blank()]);
   const [parts, setParts] = useState<PartRow[]>([newPart()]);
   const received = partsTotal(parts);
   const [notes, setNotes] = useState("");
 
   const customers = useQuery({ queryKey: ["customers"], queryFn: () => apiGet<CustomerView[]>("/customers") });
   const shop = useQuery({ queryKey: ["stock-units", "shop"], queryFn: () => apiGet<StockUnit[]>("/stock-units?department=shop") });
-  const units = useMemo(() => new Map((shop.data ?? []).map((u) => [u.id, u])), [shop.data]);
+  // Bills work by item name only (no production codes); pieces are taken from that item's shop lots, oldest first.
+  const items = useMemo(() => {
+    const m = new Map<string, { total: number; units: StockUnit[] }>();
+    for (const u of [...(shop.data ?? [])].sort((a, b) => a.updated_at.localeCompare(b.updated_at))) {
+      if (u.quantity <= 0) continue;
+      const e = m.get(u.item_name) ?? { total: 0, units: [] };
+      e.total += u.quantity;
+      e.units.push(u);
+      m.set(u.item_name, e);
+    }
+    return m;
+  }, [shop.data]);
+  const unitParam = params.get("unit");
+  useEffect(() => {
+    const u = shop.data?.find((x) => x.id === unitParam);
+    if (u) setRows((rs) => (rs.length === 1 && !rs[0].item ? [blank(u.item_name)] : rs));
+  }, [shop.data, unitParam]);
   const cust = customers.data?.find((c) => c.id === customerId);
 
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const usedQty = (unitId: string) => rows.filter((r) => r.unit_id === unitId).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+  const usedQty = (item: string) => rows.filter((r) => r.item === item).reduce((s, r) => s + (Number(r.qty) || 0), 0);
   const lines = rows.map((r) => {
-    const u = units.get(r.unit_id);
+    const it = items.get(r.item);
     const q = Number(r.qty) || 0;
     const rate = Number(r.rate) || 0;
-    const over = u ? usedQty(r.unit_id) > u.quantity : false;
-    return { r, u, q, rate, amount: q * rate, over, ok: !!u && q > 0 && r.rate !== "" && rate >= 0 && !over };
+    const over = it ? usedQty(r.item) > it.total : false;
+    return { r, it, q, rate, amount: q * rate, over, ok: !!it && q > 0 && r.rate !== "" && rate >= 0 && !over };
   });
-  const filled = lines.filter((l) => l.r.unit_id || l.r.qty || l.r.rate);
+  const filled = lines.filter((l) => l.r.item || l.r.qty || l.r.rate);
   const total = filled.reduce((s, l) => s + l.amount, 0);
   const pieces = filled.reduce((s, l) => s + l.q, 0);
   const balanceAfter = (cust?.closing_balance ?? 0) + total - received;
@@ -72,11 +88,29 @@ export default function NewBillPage() {
     onError: (e) => toast.error(errorText(e)),
   });
 
+  const allocate = () => {
+    const left = new Map<string, number>();
+    const out: { unit_id: string; quantity: number; rate: number }[] = [];
+    for (const l of filled) {
+      let need = l.q;
+      for (const u of l.it?.units ?? []) {
+        if (need <= 0) break;
+        const avail = left.get(u.id) ?? u.quantity;
+        const take = Math.min(avail, need);
+        if (take <= 0) continue;
+        left.set(u.id, avail - take);
+        out.push({ unit_id: u.id, quantity: take, rate: l.rate });
+        need -= take;
+      }
+    }
+    return out;
+  };
+
   const submit = () => {
     if (problem) return;
     m.mutate({
       customer_id: customerId,
-      items: filled.map((l) => ({ unit_id: l.r.unit_id, quantity: l.q, rate: l.rate })),
+      items: allocate(),
       payments: toPayments(parts),
       notes: notes.trim(),
     });
@@ -92,7 +126,7 @@ export default function NewBillPage() {
         <p className="text-sm text-muted-foreground">Pick the shop items, type your selling rate, then note what was received.</p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px] items-start">
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px] items-start">
         <div className="space-y-6">
           <section className="rounded-xl border bg-card p-5 space-y-2" data-testid="new-bill-customer-section">
             <Label>Customer</Label>
@@ -124,8 +158,8 @@ export default function NewBillPage() {
                 <TableRow>
                   <TableHead className="w-8">#</TableHead>
                   <TableHead>Item at Shop</TableHead>
-                  <TableHead className="w-28">Pieces</TableHead>
-                  <TableHead className="w-32">Rate ₹/pc</TableHead>
+                  <TableHead className="w-32">Pieces</TableHead>
+                  <TableHead className="w-36">Rate ₹/pc</TableHead>
                   <TableHead className="text-right w-32">Amount</TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
@@ -135,34 +169,29 @@ export default function NewBillPage() {
                   <TableRow key={i} data-testid={`bill-row-${i}`}>
                     <TableCell className="font-mono text-xs text-muted-foreground">{i + 1}</TableCell>
                     <TableCell>
-                      <Select value={l.r.unit_id} onValueChange={(v: string) => set(i, { unit_id: v })}>
-                        <SelectTrigger className="w-full min-w-56" data-testid={`bill-item-select-${i}`}>
-                          <SelectValue>
-                            {(v) => {
-                              const u = units.get(v);
-                              return u ? `${u.item_name} · ${u.full_code}` : "Choose item";
-                            }}
-                          </SelectValue>
+                      <Select value={l.r.item} onValueChange={(v: string) => set(i, { item: v })}>
+                        <SelectTrigger className="w-full min-w-48 h-11 text-base" data-testid={`bill-item-select-${i}`}>
+                          <SelectValue>{(v) => (v ? String(v) : "Choose item")}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {(shop.data ?? []).map((u) => (
-                            <SelectItem key={u.id} value={u.id} data-testid={`bill-item-${i}-option-${u.id}`}>
-                              {u.item_name} · <span className="font-mono">{u.full_code}</span> · {fmt(u.quantity)} pcs
+                          {[...items.entries()].map(([name, it]) => (
+                            <SelectItem key={name} value={name} data-testid={`bill-item-${i}-option-${name.toLowerCase().replace(/\s+/g, "-")}`}>
+                              {name} · {fmt(it.total)} pcs
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {l.u && (
+                      {l.it && (
                         <p className={l.over ? "text-xs text-rose-700 mt-1" : "text-xs text-muted-foreground mt-1"} data-testid={`bill-item-stock-${i}`}>
-                          {fmt(l.u.quantity)} pcs at the Shop{l.over ? " — not enough" : ""}
+                          {fmt(l.it.total)} pcs at the Shop{l.over ? " — not enough" : ""}
                         </p>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Input type="number" min="1" className="font-mono" value={l.r.qty} onChange={(e) => set(i, { qty: e.target.value })} data-testid={`bill-qty-${i}`} />
+                      <Input type="number" min="1" className="font-mono h-11 text-base md:text-base" value={l.r.qty} onChange={(e) => set(i, { qty: e.target.value })} data-testid={`bill-qty-${i}`} />
                     </TableCell>
                     <TableCell>
-                      <Input type="number" min="0" step="0.01" className="font-mono" value={l.r.rate} onChange={(e) => set(i, { rate: e.target.value })} data-testid={`bill-rate-${i}`} />
+                      <Input type="number" min="0" step="0.01" className="font-mono h-11 text-base md:text-base" value={l.r.rate} onChange={(e) => set(i, { rate: e.target.value })} data-testid={`bill-rate-${i}`} />
                     </TableCell>
                     <TableCell className="text-right font-mono" data-testid={`bill-amount-${i}`}>{money(l.amount)}</TableCell>
                     <TableCell>
@@ -188,7 +217,7 @@ export default function NewBillPage() {
           </div>
         </div>
 
-        <aside className="rounded-xl border bg-card p-5 space-y-4 lg:sticky lg:top-20" data-testid="bill-summary">
+        <aside className="rounded-xl border bg-card p-5 space-y-4 xl:sticky xl:top-20" data-testid="bill-summary">
           <div className="space-y-1">
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Pieces</span><span className="font-mono" data-testid="bill-total-pieces">{fmt(pieces)}</span></div>
             <div className="flex justify-between items-baseline"><span className="text-sm text-muted-foreground">Bill total</span><span className="font-mono text-2xl font-semibold" data-testid="bill-total">{money(total)}</span></div>
