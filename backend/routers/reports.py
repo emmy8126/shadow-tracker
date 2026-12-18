@@ -57,6 +57,44 @@ async def _day_movements(day: str) -> list[dict]:
     return await db.movements.find({"created_at": {"$gte": start, "$lt": end}}, {"_id": 0}).sort("created_at", 1).to_list(5000)
 
 
+def _day_range(day: str) -> tuple[datetime, datetime]:
+    start_local = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=ZoneInfo(_tz()))
+    return start_local.astimezone(timezone.utc), (start_local + timedelta(days=1)).astimezone(timezone.utc)
+
+
+MODE_LABEL = {"upi": "UPI", "cash": "Cash", "bank": "Bank transfer", "creditor": "Creditor's account"}
+
+
+async def _collection_html(day: str, td: str, tdr: str, th: str, thr: str) -> str:
+    start, end = _day_range(day)
+    rng = {"$gte": start, "$lt": end}
+    bills = await db.bills.find({"created_at": rng, "cancelled": False}, {"_id": 0}).sort("created_at", 1).to_list(5000)
+    receipts = await db.receipts.find({"created_at": rng, "voided": False}, {"_id": 0}).to_list(5000)
+    if not bills and not receipts:
+        return ('<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s bills &amp; collection</h3>'
+                '<p style="font-size:13px;color:#4B5563">No bills or money received today.</p>')
+    billed = sum(b["total"] for b in bills)
+    got = sum(r["amount"] for r in receipts)
+    by: dict[tuple[str, str], float] = {}
+    for r in receipts:
+        k = (MODE_LABEL.get(r["mode"], r["mode"]), r.get("account_name") or "")
+        by[k] = by.get(k, 0) + r["amount"]
+    by_rows = "".join(f"<tr><td {td}>{escape(m)}</td><td {td}>{escape(a) or '—'}</td><td {tdr}>&#8377;{_n(v)}</td></tr>"
+                      for (m, a), v in sorted(by.items()))
+    by_html = (f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
+               f"<tr><th {th}>Received by</th><th {th}>Account</th><th {thr}>Amount</th></tr>{by_rows}"
+               f"<tr><td {td}><strong>Total received</strong></td><td {td}></td><td {tdr}><strong>&#8377;{_n(got)}</strong></td></tr></table>") if by else ""
+    bill_rows = "".join(
+        f"<tr><td {td}><strong>{escape(b['bill_no'])}</strong> {escape(b['customer_name'])}</td>"
+        f"<td {tdr}>{_n(b['total_pieces'])}</td><td {tdr}>&#8377;{_n(b['total'])}</td><td {tdr}>&#8377;{_n(b.get('received', 0))}</td></tr>"
+        for b in bills)
+    bills_html = (f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px">'
+                  f"<tr><th {th}>Bill / Customer</th><th {thr}>Pcs</th><th {thr}>Total</th><th {thr}>Received</th></tr>{bill_rows}</table>") if bills else ""
+    return (f'<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s bills &amp; collection</h3>'
+            f'<p style="font-size:13px;color:#121826;margin:0 0 8px">{len(bills)} bills &middot; <strong>&#8377;{_n(billed)} billed</strong>'
+            f' &middot; <strong>&#8377;{_n(got)} received</strong></p>{by_html}{bills_html}')
+
+
 async def build_summary_html(day: str) -> tuple[str, str]:
     moves = await _day_movements(day)
     rows = await _stock_rows()
@@ -92,6 +130,7 @@ async def build_summary_html(day: str) -> tuple[str, str]:
                   f"<tr><th {th}>Item</th>{head}</tr>{body}<tr><td {td}><strong>Total</strong></td>{totals}</tr></table>")
     fabric_html = ", ".join(f"{escape(f.get('batch_no', ''))} {escape(f['name'])}: {_n(f['available_meters'])} m" for f in fabrics if f['available_meters'] > 0) or "None"
 
+    collection_html = await _collection_html(day, td, tdr, th, thr)
     overdue_rows = [(role, r) for role in ("fabrication", "cast") for r in await worker_report(role) if r.overdue_pieces > 0]
     if overdue_rows:
         days = overdue_rows[0][1].overdue_days
@@ -123,7 +162,7 @@ async def build_summary_html(day: str) -> tuple[str, str]:
         f'<div style="font-size:20px;font-weight:bold;margin-top:6px">Daily summary &middot; {escape(nice_day)}</div></td></tr>'
         f'<tr><td style="padding:20px 24px">'
         f'<p style="font-size:14px;color:#121826;margin:0 0 16px">{len(moves)} entries today &middot; <strong>{_n(moved_total)} pcs moved</strong> between departments &middot; <strong>{_n(sold_total)} pcs sold</strong> at the shop.</p>'
-        f'{overdue_html}<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s movements</h3>{moves_html}'
+        f'{overdue_html}{collection_html}<h3 style="font-size:15px;color:#121826;margin:16px 0 8px">Today\'s movements</h3>{moves_html}'
         f'<h3 style="font-size:15px;color:#121826;margin:24px 0 8px">Stock left in each department (pcs)</h3>{stock_html}'
         f'<p style="font-size:13px;color:#4B5563;margin:16px 0 0">Fabric in factory: {fabric_html}</p>'
         f'{link_html}</td></tr>'

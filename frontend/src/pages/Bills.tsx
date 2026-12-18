@@ -7,6 +7,8 @@ import { Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MODE_LABEL } from "@/components/PaymentFields";
+import PdfButtons from "@/components/PdfButtons";
+import ShopSettingsDialog from "@/components/dialogs/ShopSettingsDialog";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorText, fmt, money } from "@/lib/departments";
 import type { Bill } from "@/lib/types";
@@ -45,9 +47,12 @@ export default function BillsPage() {
             {customerId && <> · <Link to="/bills" className="underline" data-testid="bills-show-all-link">show all</Link></>}
           </p>
         </div>
-        <Link to={`/bills/new${customerId ? `?customer=${customerId}` : ""}`} className={buttonVariants()} data-testid="bills-new-button">
-          <Plus className="size-4" /> New bill
-        </Link>
+        <div className="flex gap-2">
+          <ShopSettingsDialog />
+          <Link to={`/bills/new${customerId ? `?customer=${customerId}` : ""}`} className={buttonVariants()} data-testid="bills-new-button">
+            <Plus className="size-4" /> New bill
+          </Link>
+        </div>
       </div>
 
       <section className="rounded-xl border bg-card overflow-x-auto">
@@ -99,6 +104,7 @@ export default function BillsPage() {
                   )}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
+                  {!b.cancelled && confirm !== b.id && <PdfButtons path={`/bills/${b.id}/pdf`} name={`Bill-${b.bill_no}.pdf`} testid={`bill-${b.bill_no}`} />}
                   {b.cancelled ? (
                     <span className="text-xs">Cancelled</span>
                   ) : confirm === b.id ? (

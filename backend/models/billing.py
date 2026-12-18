@@ -107,3 +107,35 @@ class Bill(BaseModel):
     notes: str = ""
     cancelled: bool = False
     created_at: datetime = Field(default_factory=now_utc)
+
+
+DEFAULT_SHOP_NAME = "Copper X Clothing System"
+
+
+class ShopSettings(BaseModel):
+    name: str = DEFAULT_SHOP_NAME
+    address: str = ""
+    phone: str = ""
+    gstin: str = ""
+
+
+class ShopSettingsUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    address: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=40)
+    gstin: str = Field(default="", max_length=20)
+
+
+class StatementEntry(BaseModel):
+    date: datetime
+    kind: Literal["bill", "receipt"]
+    ref: str
+    description: str
+    debit: float = 0
+    credit: float = 0
+    balance: float
+
+
+class Statement(BaseModel):
+    customer: CustomerView
+    entries: list[StatementEntry]

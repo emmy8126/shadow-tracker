@@ -15,6 +15,7 @@ import VendorsPage from "@/pages/Vendors";
 import BillsPage from "@/pages/Bills";
 import NewBillPage from "@/pages/NewBill";
 import CustomersPage from "@/pages/Customers";
+import StatementPage from "@/pages/Statement";
 import BulkFabricsPage from "@/pages/BulkFabrics";
 import PrintTagsPage from "@/pages/PrintTags";
 
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/bills" element={<BillsPage />} />
           <Route path="/bills/new" element={<NewBillPage />} />
           <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/:id/statement" element={<StatementPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/team" element={<TeamPage />} />

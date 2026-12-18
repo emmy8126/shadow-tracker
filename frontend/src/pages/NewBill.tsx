@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import PaymentFields, { emptyPayment, paymentProblem } from "@/components/PaymentFields";
 import { CustomerDialog } from "@/pages/Customers";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiDownload, apiGet, apiPost } from "@/lib/api";
 import { errorText, fmt, money } from "@/lib/departments";
 import type { Bill, BillCreate, CustomerView, PaymentIn, StockUnit } from "@/lib/types";
 
@@ -60,7 +60,11 @@ export default function NewBillPage() {
   const m = useMutation({
     mutationFn: (body: BillCreate) => apiPost<Bill>("/bills", body),
     onSuccess: (b) => {
-      toast.success(`Bill ${b.bill_no} saved`, { description: `${fmt(b.total_pieces)} pcs · ${money(b.total)} · ${b.customer_name}` });
+      toast.success(`Bill ${b.bill_no} saved`, {
+        description: `${fmt(b.total_pieces)} pcs · ${money(b.total)} · ${b.customer_name}`,
+        action: { label: "Save PDF", onClick: () => apiDownload(`/bills/${b.id}/pdf`, `Bill-${b.bill_no}.pdf`).catch((e) => toast.error(errorText(e))) },
+        duration: 10000,
+      });
       qc.invalidateQueries();
       nav("/bills");
     },

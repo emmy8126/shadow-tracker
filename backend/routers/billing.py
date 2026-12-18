@@ -9,14 +9,16 @@ import re
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pymongo.errors import DuplicateKeyError
 
 from lib.db import db
 from lib.owner import require_owner
 from models.billing import (
     Bill, BillCreate, BillItem, Customer, CustomerCreate, CustomerUpdate, CustomerView,
-    MoneyAccount, MoneyAccountCreate, PaymentIn, Receipt,
+    MoneyAccount, MoneyAccountCreate, PaymentIn, Receipt, ShopSettings, ShopSettingsUpdate, Statement, StatementEntry,
 )
+from lib.pdfs import bill_pdf, statement_pdf
 from models.production import Movement, VendorPayment, now_utc
 from routers.production import _next_seq_code
 
@@ -271,3 +273,78 @@ async def cancel_bill(bill_id: str):
         await _void_receipt(r)
     doc["cancelled"] = True
     return Bill(**_aware(doc))
+
+
+# ---------- Shop details (bill header) ----------
+
+async def _shop() -> ShopSettings:
+    doc = await db.settings.find_one({"id": "shop"}, {"_id": 0}) or {}
+    return ShopSettings(**{k: v for k, v in doc.items() if k != "id"})
+
+
+@router.get("/shop-settings", response_model=ShopSettings)
+async def get_shop_settings():
+    return await _shop()
+
+
+@router.put("/shop-settings", response_model=ShopSettings)
+async def put_shop_settings(body: ShopSettingsUpdate):
+    data = {k: v.strip() for k, v in body.model_dump().items()}
+    await db.settings.update_one({"id": "shop"}, {"$set": data}, upsert=True)
+    return ShopSettings(**data)
+
+
+# ---------- Statement & PDFs ----------
+
+def _file_name(*parts: str) -> str:
+    return "-".join(re.sub(r"[^A-Za-z0-9]+", "-", p).strip("-") for p in parts if p) + ".pdf"
+
+
+def _pdf(data: bytes, name: str) -> Response:
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+async def _statement(customer_id: str) -> Statement:
+    views = await _customer_views({"id": customer_id})
+    if not views:
+        raise HTTPException(404, "Customer not found")
+    cust = views[0]
+    raw: list[tuple] = []
+    for b in await db.bills.find({"customer_id": customer_id, "cancelled": False}, {"_id": 0}).to_list(5000):
+        desc = ", ".join(f"{i['quantity']} pcs {i['item_name']} @ ₹{i['rate']:g}" for i in b["items"])
+        raw.append((_aware(b)["created_at"], "bill", b["bill_no"], desc, b["total"], 0.0))
+    for r in await db.receipts.find({"customer_id": customer_id, "voided": False}, {"_id": 0}).to_list(5000):
+        desc = MODE_LABEL[r["mode"]] + (f" · {r['account_name']}" if r.get("account_name") else "")
+        if r.get("notes"):
+            desc += f" · {r['notes']}"
+        raw.append((_aware(r)["created_at"], "receipt", r.get("bill_no") or "—", desc, 0.0, r["amount"]))
+    raw.sort(key=lambda x: (x[0], x[1] == "receipt"))
+    bal = cust.opening_balance
+    entries = []
+    for date, kind, ref, desc, debit, credit in raw:
+        bal = round(bal + debit - credit, 2)
+        entries.append(StatementEntry(date=date, kind=kind, ref=ref, description=desc, debit=debit, credit=credit, balance=bal))
+    return Statement(customer=cust, entries=entries)
+
+
+@router.get("/customers/{customer_id}/statement", response_model=Statement)
+async def customer_statement(customer_id: str):
+    return await _statement(customer_id)
+
+
+@router.get("/customers/{customer_id}/statement.pdf")
+async def customer_statement_pdf(customer_id: str):
+    st = await _statement(customer_id)
+    data = statement_pdf((await _shop()).model_dump(), st.customer.model_dump(), [e.model_dump() for e in st.entries])
+    return _pdf(data, _file_name("Statement", st.customer.name))
+
+
+@router.get("/bills/{bill_id}/pdf")
+async def bill_pdf_download(bill_id: str):
+    b = await db.bills.find_one({"id": bill_id}, {"_id": 0})
+    if not b:
+        raise HTTPException(404, "Bill not found")
+    views = await _customer_views({"id": b["customer_id"]})
+    balance = views[0].closing_balance if views else 0
+    data = bill_pdf((await _shop()).model_dump(), _aware(b), balance)
+    return _pdf(data, _file_name("Bill", b["bill_no"], b["customer_name"]))

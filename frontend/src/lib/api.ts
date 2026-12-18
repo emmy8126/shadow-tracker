@@ -57,17 +57,22 @@ export const apiPatch = <T>(path: string, body?: JsonBody) =>
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
 // Authenticated file download: fetches the file with the same token and saves it via a temporary link.
-export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+export async function apiBlob(path: string, fallbackName: string): Promise<{ blob: Blob; name: string }> {
   const headers: Record<string, string> = {};
   const token = await getAuthToken?.();
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${BASE}${path}`, { headers });
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
   const match = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
-  const url = URL.createObjectURL(await res.blob());
+  return { blob: await res.blob(), name: match?.[1] ?? fallbackName };
+}
+
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const { blob, name } = await apiBlob(path, fallbackName);
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = match?.[1] ?? fallbackName;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();

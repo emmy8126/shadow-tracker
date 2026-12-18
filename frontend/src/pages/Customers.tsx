@@ -281,6 +281,7 @@ export default function CustomersPage() {
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     <div className="inline-flex gap-1">
+                      <Link to={`/customers/${c.id}/statement`} className={buttonVariants({ variant: "ghost", size: "sm" })} data-testid={`customer-statement-${slug(c.name)}`}>Statement</Link>
                       <Link to={`/bills/new?customer=${c.id}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid={`customer-new-bill-${slug(c.name)}`}>Bill</Link>
                       <ReceiveDialog customer={c} />
                       <CustomerDialog customer={c} trigger={<Button size="icon-sm" variant="ghost" data-testid={`customer-edit-${slug(c.name)}`} aria-label="Edit"><Pencil className="size-3.5" /></Button>} />

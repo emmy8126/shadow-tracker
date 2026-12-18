@@ -68,3 +68,10 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Money accounts (receiving accounts) GET/POST/PATCH /api/money-accounts; two samples auto-created "Shop UPI (rename me)", "Owner Bank (rename me)".
 - Bills: POST /api/bills {customer_id, items:[{unit_id,quantity,rate}], payment:{amount,mode,account_id,vendor_id,notes}} — rate typed manually; takes stock from shop units atomically (409 if another device sold it first); bill_no B-NN; sale movements carry bill_id (cannot be undone individually). POST /api/bills/{id}/cancel returns pieces to shop and voids receipts. Pages /bills, /bills/new.
 - Payment modes: upi | cash | bank | creditor. upi/bank need a money account; creditor = customer paid one of our fabric vendors directly → also creates a vendor_payment (reduces vendor owed). Receipts: GET /api/receipts, POST /api/customers/{id}/receipts (later payments), POST /api/receipts/{id}/void.
+
+## v8 additions — bill PDFs, statements, collection email
+- Shop details (bill header): GET/PUT /api/shop-settings {name, address, phone, gstin}; stored in settings {id:"shop"}; default name "Copper X Clothing System". "Bill header" dialog on /bills.
+- PDFs (reportlab, bundled DejaVu font in backend/assets/fonts for ₹; lib/pdfs.py): GET /api/bills/{id}/pdf (A5 bill with current total balance due), GET /api/customers/{id}/statement.pdf (A4).
+- Frontend PdfButtons: "PDF" downloads to device; "Share" (only where the browser can share files, i.e. phones) opens share sheet → WhatsApp. Toast after saving a bill has "Save PDF" action.
+- Customer statement: GET /api/customers/{id}/statement → {customer, entries[date, kind bill|receipt, ref, description, debit, credit, running balance]} starting from opening balance. Page /customers/:id/statement.
+- Daily summary email now has "Today's bills & collection": bills count/billed/received, received grouped by mode + account, list of today's bills.

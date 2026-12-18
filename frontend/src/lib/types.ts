@@ -413,3 +413,27 @@ export interface Bill {
   cancelled: boolean;
   created_at: string;
 }
+
+export interface ShopSettings {
+  name: string;
+  address: string;
+  phone: string;
+  gstin: string;
+}
+
+export type ShopSettingsUpdate = ShopSettings;
+
+export interface StatementEntry {
+  date: string;
+  kind: "bill" | "receipt";
+  ref: string;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface Statement {
+  customer: CustomerView;
+  entries: StatementEntry[];
+}
