@@ -96,3 +96,21 @@ export interface Me {
   is_owner: boolean;
   email: string;
 }
+
+export interface SummarySettings {
+  enabled: boolean;
+  recipient: string;
+  send_time: string;
+  timezone: string;
+  last_sent_date: string | null;
+}
+
+export interface SummarySettingsUpdate {
+  enabled: boolean;
+}
+
+export interface SendSummaryResult {
+  status: string;
+  recipient: string;
+  date: string;
+}

@@ -19,6 +19,7 @@ load_dotenv(ROOT_DIR / '.env')
 from lib.db import client, db, ensure_indexes
 from clerk_auth import clerk_router
 from routers.production import router as production_router
+from routers.reports import owner_router as reports_owner_router, cron_router as reports_cron_router
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
@@ -66,6 +67,8 @@ async def get_status_checks():
     return [StatusCheck(**status_check) for status_check in status_checks]
 
 api_router.include_router(production_router)
+api_router.include_router(reports_owner_router)
+api_router.include_router(reports_cron_router)
 
 # Include the router in the main app
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*

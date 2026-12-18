@@ -55,7 +55,7 @@ export default function FabricsPage() {
           <h2 className="text-lg font-bold">Fabric in &amp; out</h2>
           <p className="text-sm text-muted-foreground">Purchases and lots cut from factory fabric.</p>
         </div>
-        <MovementTable rows={purchases} />
+        <MovementTable rows={purchases} loading={moves.isPending} />
       </section>
     </div>
   );

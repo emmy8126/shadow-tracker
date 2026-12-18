@@ -150,7 +150,7 @@ export default function DashboardPage() {
         <div className="px-5 py-4 border-b flex items-center justify-between">
           <h2 className="text-lg font-bold">Recent movements</h2>
         </div>
-        <MovementTable rows={d?.recent ?? []} compact />
+        <MovementTable rows={d?.recent ?? []} compact loading={q.isPending} />
       </section>
     </div>
   );

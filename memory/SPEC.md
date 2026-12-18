@@ -29,3 +29,11 @@ GET /api/movements?lot_id=, GET /api/dashboard, GET/DELETE /api/sample-data, GET
 ## Seed (backend/seed.py, runs only if no fabrics)
 Shadow 500 m → SHA-001 900 pcs (M300/L350/XL250): fabrication 28, cast 2, pressing 570, shop 300.
 Japanese 700 m (80 m left) → JAP-001 1100 pcs: fabrication 400, pressing 700.
+
+## Reports (routers/reports.py)
+- Daily summary email (Emergent managed email, sender name "Shadow Tracker") to the owner's email (app_owner.email).
+  Cron `.emergent/crons.yml` daily-summary: 20:00 Asia/Kolkata → POST /api/cron/daily-summary (Bearer WEBHOOK_CRON_SECRET, idempotent by X-Webhook-Id in cron_runs).
+  Content: today's movements (APP_TZ day) + stock per item per department + fabric meters.
+- GET/PUT /api/reports/summary-settings {enabled}; POST /api/reports/send-summary-now (1/min rate limit).
+- GET /api/reports/export.xlsx — sheets: Department Stock, Lots, Fabric, Movement History.
+- Frontend /reports page; Download Excel also on /history.

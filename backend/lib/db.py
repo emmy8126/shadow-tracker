@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 INDEXES: dict[str, list[IndexModel]] = {
     "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
     "app_owner": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "settings": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "cron_runs": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=60 * 60 * 24 * 30),
+    ],
     "fabrics": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("name", ASCENDING)], name="name")],
     "lots": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),

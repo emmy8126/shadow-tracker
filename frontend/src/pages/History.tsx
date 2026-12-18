@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import MovementTable from "@/components/MovementTable";
+import ExportExcelButton from "@/components/ExportExcelButton";
 import { apiGet } from "@/lib/api";
 import type { Lot, Movement } from "@/lib/types";
 
@@ -22,6 +23,8 @@ export default function HistoryPage() {
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Audit log</p>
           <h1 className="text-3xl font-extrabold tracking-tight mt-1">Movement history</h1>
         </div>
+        <div className="flex items-center gap-2">
+        <ExportExcelButton testid="history-export-excel-button" />
         <div className="w-64">
           <Select value={lotId} onValueChange={(v: string) => setLotId(v)}>
             <SelectTrigger className="w-full bg-white" data-testid="history-lot-filter">
@@ -43,9 +46,10 @@ export default function HistoryPage() {
             </SelectContent>
           </Select>
         </div>
+        </div>
       </div>
       <section className="rounded-lg border bg-white">
-        <MovementTable rows={rows} />
+        <MovementTable rows={rows} loading={moves.isPending} />
       </section>
     </div>
   );

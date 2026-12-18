@@ -12,7 +12,13 @@ function Dept({ d }: { d: string | null }) {
 
 const TYPE_LABEL = { purchase: "Fabric bought", cut: "Lot cut", move: "Moved" } as const;
 
-export default function MovementTable({ rows, compact = false }: { rows: Movement[]; compact?: boolean }) {
+export default function MovementTable({ rows, compact = false, loading = false }: { rows: Movement[]; compact?: boolean; loading?: boolean }) {
+  if (loading)
+    return (
+      <p className="text-sm text-muted-foreground py-8 text-center" data-testid="movements-loading">
+        Loading…
+      </p>
+    );
   if (rows.length === 0)
     return (
       <p className="text-sm text-muted-foreground py-8 text-center" data-testid="movements-empty">

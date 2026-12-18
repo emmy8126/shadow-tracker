@@ -1,0 +1,9 @@
+crons:
+  - name: daily-summary
+    description: "Emails the owner an 8pm IST summary of pieces moved and stock left in each department"
+    cron: "0 20 * * *"
+    timezone: "Asia/Kolkata"
+    endpoint: "{{BASE_URL}}/api/cron/daily-summary"
+    method: POST
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    enabled: true
