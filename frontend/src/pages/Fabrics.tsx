@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ArrowDown, ArrowUp, Plus, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowDown, ArrowUp, Plus, Rows3, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -71,7 +72,12 @@ export default function FabricsPage() {
           <h1 className="text-3xl font-extrabold tracking-tight mt-1">Fabric batches</h1>
           <p className="text-sm text-muted-foreground mt-1">All fabric in one place. Search, filter by vendor and click a column to sort.</p>
         </div>
-        <FabricPurchaseDialog trigger={<Button data-testid="fabrics-buy-button"><Plus className="size-4" /> New fabric batch</Button>} />
+        <div className="flex gap-2">
+          <Link to="/fabrics/bulk" className={buttonVariants({ variant: "outline" })} data-testid="fabrics-bulk-link">
+            <Rows3 className="size-4" /> Add many
+          </Link>
+          <FabricPurchaseDialog trigger={<Button data-testid="fabrics-buy-button"><Plus className="size-4" /> New fabric batch</Button>} />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

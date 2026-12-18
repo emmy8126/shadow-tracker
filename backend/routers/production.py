@@ -15,6 +15,7 @@ from models.production import (
     DepartmentItem,
     DepartmentSummary,
     Fabric,
+    FabricBulkCreate,
     FabricPurchaseCreate,
     ItemStockRow,
     Lot,
@@ -166,6 +167,25 @@ async def list_fabrics():
 @router.get("/fabrics/next-batch-no", response_model=NextCode)
 async def next_batch_no(name: str):
     return NextCode(code=await _next_seq_code(db.fabrics, "batch_no", batch_prefix(name)))
+
+
+@router.post("/fabrics/purchase-bulk", response_model=list[Fabric])
+async def purchase_fabric_bulk(body: FabricBulkCreate):
+    """Validates every row first so a bad row saves nothing; then saves them in order."""
+    vendor_ids = {r.vendor_id for r in body.rows if r.vendor_id}
+    found = {v["id"] for v in await db.vendors.find({"id": {"$in": list(vendor_ids)}}, {"id": 1}).to_list(1000)}
+    seen: set[str] = set()
+    for i, r in enumerate(body.rows, 1):
+        if r.vendor_id and r.vendor_id not in found:
+            raise HTTPException(400, f"Row {i}: vendor not found")
+        bn = r.batch_no.strip().upper()
+        if bn:
+            if SEP in bn:
+                raise HTTPException(400, f"Row {i}: batch number cannot contain '{SEP}'")
+            if bn in seen or await db.fabrics.find_one({"batch_no": bn}):
+                raise HTTPException(409, f"Row {i}: batch {bn} already exists")
+            seen.add(bn)
+    return [await purchase_fabric(r) for r in body.rows]
 
 
 @router.post("/fabrics/purchase", response_model=Fabric)

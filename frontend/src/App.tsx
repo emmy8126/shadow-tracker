@@ -11,6 +11,8 @@ import ReportsPage from "@/pages/Reports";
 import TeamPage from "@/pages/Team";
 import PaymentsPage from "@/pages/Payments";
 import DepartmentPage from "@/pages/Department";
+import VendorsPage from "@/pages/Vendors";
+import BulkFabricsPage from "@/pages/BulkFabrics";
 import PrintTagsPage from "@/pages/PrintTags";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
@@ -38,6 +40,8 @@ export default function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/lots" element={<LotsPage />} />
           <Route path="/fabrics" element={<FabricsPage />} />
+          <Route path="/fabrics/bulk" element={<BulkFabricsPage />} />
+          <Route path="/vendors" element={<VendorsPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/team" element={<TeamPage />} />

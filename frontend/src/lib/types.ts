@@ -65,6 +65,39 @@ export interface VendorCreate {
   name: string;
 }
 
+export interface FabricBulkCreate {
+  rows: FabricPurchaseCreate[];
+}
+
+export interface VendorReportRow {
+  vendor_id: string;
+  name: string;
+  month_batches: number;
+  month_meters: number;
+  month_value: number;
+  month_unpriced: number;
+  month_priced_meters: number;
+  total_value: number;
+  paid: number;
+  balance: number;
+}
+
+export interface VendorPayment {
+  id: string;
+  vendor_id: string;
+  vendor_name: string;
+  amount: number;
+  notes: string;
+  voided: boolean;
+  created_at: string;
+}
+
+export interface VendorPaymentCreate {
+  vendor_id: string;
+  amount: number;
+  notes: string;
+}
+
 export interface SizeCount {
   size: string;
   count: number;

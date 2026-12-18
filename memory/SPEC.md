@@ -55,3 +55,8 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Fabric batch: vendor_id + supplier (= vendor name), optional rate_per_meter (₹/m). Purchase body {name, meters, batch_no?, vendor_id?, rate_per_meter?}.
 - /fabrics page is a single searchable/sortable table of all batches (vendor + status filters, totals). The old "fabric in & out" list was removed.
 - Department pages /department/:dept (cutting|fabrication|cast|pressing|shop): stock units in that dept with Move/Sell/Tag; cutting shows "cutting in progress" lots with Enter pieces. Sidebar "Departments" group; dashboard dept cards link here.
+
+## v6 additions
+- Vendor report: GET /api/vendors/report?month=YYYY-MM (APP_TZ month) → per vendor month_batches/meters/value/unpriced/priced_meters + all-time total_value, paid, balance (owed = value of priced batches − payments). Page /vendors (month picker, add vendor, Pay, history with Cancel).
+- Vendor payments: vendor_payments {id, vendor_id, vendor_name, amount, notes, voided}; GET/POST /api/vendor-payments, POST /api/vendor-payments/{id}/void.
+- Bulk fabric entry: POST /api/fabrics/purchase-bulk {rows:[FabricPurchaseCreate]} (≤200; validates all rows first — vendor exists, batch_no unique incl. within request; nothing saved on error). Page /fabrics/bulk (10 rows, add 10 more, copy-down, auto batch no).

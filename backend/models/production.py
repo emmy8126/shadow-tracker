@@ -86,6 +86,39 @@ class VendorCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
+class FabricBulkCreate(BaseModel):
+    rows: list[FabricPurchaseCreate] = Field(min_length=1, max_length=200)
+
+
+class VendorReportRow(BaseModel):
+    vendor_id: str
+    name: str
+    month_batches: int
+    month_meters: float
+    month_value: float
+    month_unpriced: int
+    month_priced_meters: float = 0
+    total_value: float
+    paid: float
+    balance: float
+
+
+class VendorPayment(BaseModel):
+    id: str = Field(default_factory=new_id)
+    vendor_id: str
+    vendor_name: str
+    amount: float
+    notes: str = ""
+    voided: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class VendorPaymentCreate(BaseModel):
+    vendor_id: str
+    amount: float = Field(gt=0)
+    notes: str = Field(default="", max_length=200)
+
+
 # ---------- Lots (cutting jobs) & stock units ----------
 
 class SizeCount(BaseModel):
