@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { UserButton } from "@clerk/react";
 import { Toaster } from "@/components/ui/sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, apiGet } from "@/lib/api";
 import { endSession } from "@/lib/session";
 import type { Me } from "@/lib/types";
@@ -11,13 +11,18 @@ import { cn } from "@/lib/utils";
 import FabricPurchaseDialog from "@/components/dialogs/FabricPurchaseDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
-import { Contact, ReceiptText, ArrowLeftRight, FileSpreadsheet, History, IndianRupee, Truck, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
+import { BookOpen, Store, Contact, ReceiptText, ArrowLeftRight, FileSpreadsheet, History, IndianRupee, Truck, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
+
+const SHOP_NAV = [
+  { to: "/bills", label: "Shop Bills", icon: ReceiptText, testid: "nav-link-bills" },
+  { to: "/customers", label: "Customers", icon: Contact, testid: "nav-link-customers" },
+  { to: "/ledgers", label: "Debtors & Creditors", icon: BookOpen, testid: "nav-link-ledgers" },
+  { to: "/department/shop", label: "Shop Stock", icon: Store, testid: "nav-link-shop-stock" },
+];
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, testid: "nav-link-dashboard" },
   { to: "/lots", label: "Production Lots", icon: Scissors, testid: "nav-link-lots" },
-  { to: "/bills", label: "Shop Bills", icon: ReceiptText, testid: "nav-link-bills" },
-  { to: "/customers", label: "Customers", icon: Contact, testid: "nav-link-customers" },
   { to: "/fabrics", label: "Fabric Inventory", icon: Layers, testid: "nav-link-fabrics" },
   { to: "/vendors", label: "Vendors", icon: Truck, testid: "nav-link-vendors" },
   { to: "/team", label: "Team & Codes", icon: Users, testid: "nav-link-team" },
@@ -31,7 +36,6 @@ const DEPT_NAV = [
   { to: "/department/fabrication", label: "Fabrication", dot: "bg-sky-400" },
   { to: "/department/cast", label: "Cast", dot: "bg-purple-400" },
   { to: "/department/pressing", label: "Pressing", dot: "bg-amber-400" },
-  { to: "/department/shop", label: "Shop", dot: "bg-green-500" },
 ];
 
 function PrivateScreen() {
@@ -53,8 +57,14 @@ function PrivateScreen() {
   );
 }
 
+const SHOP_PATHS = ["/bills", "/customers", "/ledgers", "/department/shop"];
+const isShopPath = (p: string) => SHOP_PATHS.some((x) => p === x || p.startsWith(x + "/"));
+
 export default function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const tab: "shop" | "production" = isShopPath(pathname) ? "shop" : "production";
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => apiGet<Me>("/me"),
@@ -64,7 +74,26 @@ export default function AppShell() {
 
   const sidebar = (prefix: string) => (
     <nav className="flex flex-col gap-0.5 p-3 overflow-y-auto">
-      {NAV.map((n) => (
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-800/70 p-1 mb-3" role="tablist">
+        {(["shop", "production"] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => {
+              if (tab !== t) navigate(t === "shop" ? "/bills" : "/");
+            }}
+            className={cn(
+              "rounded-md py-1.5 text-xs font-semibold uppercase tracking-[0.12em] transition-colors duration-150",
+              tab === t ? "bg-white text-slate-900" : "text-slate-400 hover:text-white",
+            )}
+            data-testid={`${prefix}nav-tab-${t}`}
+          >
+            {t === "shop" ? "Shop" : "Production"}
+          </button>
+        ))}
+      </div>
+      {(tab === "shop" ? SHOP_NAV : NAV).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -82,8 +111,8 @@ export default function AppShell() {
           {n.label}
         </NavLink>
       ))}
-      <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Departments</div>
-      {DEPT_NAV.map((n) => (
+      {tab === "production" && <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Departments</div>}
+      {(tab === "production" ? DEPT_NAV : []).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -145,6 +174,12 @@ export default function AppShell() {
             <Menu className="size-5" />
           </button>
           <div className="flex-1" />
+          {tab === "shop" ? (
+            <NavLink to="/bills/new" className={buttonVariants({ size: "sm" })} data-testid="nav-new-bill-btn">
+              <ReceiptText className="size-4" />
+              <span className="hidden sm:inline">New Bill</span>
+            </NavLink>
+          ) : (<>
           <FabricPurchaseDialog
             trigger={
               <Button variant="outline" size="sm" data-testid="nav-new-fabric-btn">
@@ -169,6 +204,7 @@ export default function AppShell() {
               </Button>
             }
           />
+          </>)}
           <div className="ml-2" data-testid="user-profile-menu">
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground" title="Changes from other devices appear within a few seconds" data-testid="live-sync-indicator">
               <span className="relative flex size-2"><span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75 animate-ping" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>

@@ -54,6 +54,18 @@ class PaymentIn(BaseModel):
     notes: str = Field(default="", max_length=200)
 
 
+class ReceiveCreate(BaseModel):
+    """Money received later, possibly split across UPI / cash / bank / creditor."""
+    payments: list[PaymentIn] = Field(min_length=1, max_length=8)
+    notes: str = Field(default="", max_length=200)
+
+
+class PaidPart(BaseModel):
+    mode: PayMode
+    account_name: str = ""
+    amount: float
+
+
 class Receipt(BaseModel):
     id: str = Field(default_factory=new_id)
     customer_id: str
@@ -89,7 +101,7 @@ class BillItem(BaseModel):
 class BillCreate(BaseModel):
     customer_id: str
     items: list[BillItemIn] = Field(min_length=1, max_length=100)
-    payment: PaymentIn
+    payments: list[PaymentIn] = Field(default=[], max_length=8)
     notes: str = Field(default="", max_length=200)
 
 
@@ -104,6 +116,7 @@ class Bill(BaseModel):
     received: float = 0
     mode: PayMode = "cash"
     account_name: str = ""
+    paid_by: list[PaidPart] = []
     notes: str = ""
     cancelled: bool = False
     created_at: datetime = Field(default_factory=now_utc)

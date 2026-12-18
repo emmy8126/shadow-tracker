@@ -16,7 +16,7 @@ from lib.db import db
 from lib.owner import require_owner
 from models.billing import (
     Bill, BillCreate, BillItem, Customer, CustomerCreate, CustomerUpdate, CustomerView,
-    MoneyAccount, MoneyAccountCreate, PaymentIn, Receipt, ShopSettings, ShopSettingsUpdate, Statement, StatementEntry,
+    MoneyAccount, MoneyAccountCreate, PaidPart, PaymentIn, Receipt, ReceiveCreate, ShopSettings, ShopSettingsUpdate, Statement, StatementEntry,
 )
 from lib.pdfs import bill_pdf, statement_pdf
 from models.production import Movement, VendorPayment, now_utc
@@ -118,7 +118,7 @@ async def update_customer(customer_id: str, body: CustomerUpdate):
 
 # ---------- Receipts ----------
 
-async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None) -> Receipt | None:
+async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None, notes: str = "") -> Receipt | None:
     if pay.amount <= 0:
         return None
     account_name, account_id, vp_id = "", "", ""
@@ -141,7 +141,7 @@ async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None) 
         account_name = "Cash in hand"
     r = Receipt(customer_id=cust["id"], customer_name=cust["name"], bill_id=(bill or {}).get("id", ""),
                 bill_no=(bill or {}).get("bill_no", ""), amount=pay.amount, mode=pay.mode, account_id=account_id,
-                account_name=account_name, vendor_payment_id=vp_id, notes=pay.notes.strip())
+                account_name=account_name, vendor_payment_id=vp_id, notes=(pay.notes or notes).strip())
     await db.receipts.insert_one(r.model_dump())
     return r
 
@@ -162,14 +162,17 @@ async def list_receipts(customer_id: str = ""):
     return [Receipt(**_aware(d)) for d in docs]
 
 
-@router.post("/customers/{customer_id}/receipts", response_model=Receipt)
-async def receive_payment(customer_id: str, body: PaymentIn):
+@router.post("/customers/{customer_id}/receipts", response_model=list[Receipt])
+async def receive_payment(customer_id: str, body: ReceiveCreate) -> list[Receipt]:
     cust = await db.customers.find_one({"id": customer_id}, {"_id": 0})
     if not cust:
         raise HTTPException(404, "Customer not found")
-    if body.amount <= 0:
+    parts = [p for p in body.payments if p.amount > 0]
+    if not parts:
         raise HTTPException(400, "Enter the amount received")
-    return await _record_receipt(cust, body)
+    for p in parts:
+        await _validate_payment(p)
+    return [r for p in parts if (r := await _record_receipt(cust, p, notes=body.notes))]
 
 
 async def _void_receipt(doc: dict) -> None:
@@ -202,7 +205,9 @@ async def create_bill(body: BillCreate):
     cust = await db.customers.find_one({"id": body.customer_id}, {"_id": 0})
     if not cust:
         raise HTTPException(400, "Choose a customer")
-    await _validate_payment(body.payment)
+    parts = [p for p in body.payments if p.amount > 0]
+    for p in parts:
+        await _validate_payment(p)
     qty_by_unit: dict[str, int] = {}
     for it in body.items:
         qty_by_unit[it.unit_id] = qty_by_unit.get(it.unit_id, 0) + it.quantity
@@ -230,7 +235,8 @@ async def create_bill(body: BillCreate):
     for _ in range(5):
         bill = Bill(bill_no=await _next_seq_code(db.bills, "bill_no", "B"), customer_id=cust["id"], customer_name=cust["name"],
                     items=items, total_pieces=sum(i.quantity for i in items), total=round(sum(i.amount for i in items), 2),
-                    received=body.payment.amount, mode=body.payment.mode, notes=body.notes.strip())
+                    received=round(sum(p.amount for p in parts), 2), mode=parts[0].mode if parts else "cash",
+                    notes=body.notes.strip())
         try:
             await db.bills.insert_one(bill.model_dump())
             break
@@ -246,10 +252,16 @@ async def create_bill(body: BillCreate):
             from_department="shop", to_department="sold", from_code=u["full_code"], to_code=u["full_code"],
             quantity=i.quantity, unit="pcs", notes=f"Bill {bill.bill_no} · {cust['name']} @ ₹{i.rate:g}",
             bill_id=bill.id).model_dump())
-    r = await _record_receipt(cust, body.payment, bill.model_dump())
-    if r:
-        bill.account_name = r.account_name
-        await db.bills.update_one({"id": bill.id}, {"$set": {"account_name": r.account_name}})
+    paid_by: list[PaidPart] = []
+    for p in parts:
+        r = await _record_receipt(cust, p, bill.model_dump())
+        if r:
+            paid_by.append(PaidPart(mode=r.mode, account_name=r.account_name, amount=r.amount))
+    if paid_by:
+        bill.paid_by = paid_by
+        bill.account_name = ", ".join(x.account_name for x in paid_by)
+        await db.bills.update_one({"id": bill.id}, {"$set": {"paid_by": [x.model_dump() for x in paid_by],
+                                                             "account_name": bill.account_name}})
     return bill
 
 

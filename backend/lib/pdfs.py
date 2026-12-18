@@ -87,14 +87,19 @@ def bill_pdf(shop: dict, bill: dict, balance_after: float) -> bytes:
     story.append(Spacer(1, 8))
     rows = [["#", "Item", "Pcs", "Rate", "Amount"]]
     for i, it in enumerate(bill["items"], 1):
-        rows.append([str(i), Paragraph(f"{_esc(it['item_name'])}<br/><font size=7 color='#64748B'>{_esc(it['full_code'])}</font>", S["body"]),
+        rows.append([str(i), Paragraph(_esc(it["item_name"]), S["body"]),
                      f"{it['quantity']:,}", rs(it["rate"]), rs(it["amount"])])
     rows.append(["", "Total", f"{bill['total_pieces']:,}", "", rs(bill["total"])])
     story.append(_grid(rows, [w * 0.07, w * 0.43, w * 0.12, w * 0.17, w * 0.21], (2, 3, 4), total_rows=1))
     story.append(Spacer(1, 10))
-    how = "On credit" if not bill.get("received") else MODE.get(bill.get("mode"), "") + (f" · {bill['account_name']}" if bill.get("account_name") else "")
-    summary = [["Bill total", rs(bill["total"])], ["Received", rs(bill.get("received", 0))], ["Paid by", how],
-               ["Total balance due", rs(balance_after)]]
+    parts = bill.get("paid_by") or ([{"mode": bill.get("mode"), "account_name": bill.get("account_name", ""), "amount": bill["received"]}]
+                                    if bill.get("received") else [])
+    summary = [["Bill total", rs(bill["total"])]]
+    summary += [[f"Received · {MODE.get(x['mode'], '')}" + (f" ({x['account_name']})" if x.get("account_name") and x["mode"] != "cash" else ""),
+                 rs(x["amount"])] for x in parts] or [["Received", "On credit"]]
+    if len(parts) > 1:
+        summary.append(["Total received", rs(bill.get("received", 0))])
+    summary.append(["Total balance due", rs(balance_after)])
     st = Table(summary, colWidths=[w * 0.6, w * 0.4])
     st.setStyle(TableStyle([("FONT", (0, 0), (-1, -1), "DV", 9), ("ALIGN", (1, 0), (1, -1), "RIGHT"),
                             ("TEXTCOLOR", (0, 0), (0, -1), MUTED), ("FONT", (0, -1), (-1, -1), "DVB", 10),
@@ -124,5 +129,30 @@ def statement_pdf(shop: dict, cust: dict, entries: list[dict]) -> bytes:
                      rs(e["debit"]) if e["debit"] else "", rs(e["credit"]) if e["credit"] else "", rs(e["balance"])])
     rows.append(["", "", "Closing balance", rs(cust["billed"]), rs(cust["received"]), rs(cust["closing_balance"])])
     story.append(_grid(rows, [w * 0.13, w * 0.09, w * 0.38, w * 0.13, w * 0.14, w * 0.13], (3, 4, 5), total_rows=1))
+    doc.build(story)
+    return buf.getvalue()
+
+
+def ledger_pdf(shop: dict, st: dict) -> bytes:
+    """Generic debtor/creditor statement: opening, dated lines with +/− and running balance, closing."""
+    buf = io.BytesIO()
+    margin = 14 * mm
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin,
+                            title=f"Statement {st['name']}", author=shop.get("name", ""))
+    w = A4[0] - 2 * margin
+    today = _local(datetime.now().astimezone()).strftime("%d %b %Y")
+    kind = "DEBTOR" if st["kind"] == "debtor" else "CREDITOR"
+    story = [_header(shop, f"{kind} STATEMENT", f"As on {today}", w), Spacer(1, 8),
+             Paragraph(f"<font name='DVB'>{_esc(st['name'])}</font>" + (f" · {_esc(st['subtitle'])}" if st.get("subtitle") else ""), S["body"]),
+             Spacer(1, 8)]
+    rows = [["Date", "Ref", "Details", f"{st['plus_label']} (+)", f"{st['minus_label']} (−)", "Balance"],
+            ["", "", "Opening balance", "", "", rs(st["opening_balance"])]]
+    for e in st["lines"]:
+        rows.append([_local(e["date"]).strftime("%d %b %Y"), Paragraph(_esc(e["ref"]), S["body"]), Paragraph(_esc(e["description"]), S["body"]),
+                     rs(e["plus"]) if e["plus"] else "", rs(e["minus"]) if e["minus"] else "", rs(e["balance"])])
+    rows.append(["", "", "Closing balance", rs(st["total_plus"]), rs(st["total_minus"]), rs(st["closing_balance"])])
+    story.append(_grid(rows, [w * 0.13, w * 0.11, w * 0.36, w * 0.13, w * 0.14, w * 0.13], (3, 4, 5), total_rows=1))
+    note = "Balance = amount they owe you." if st["kind"] == "debtor" else "Balance = amount you owe them."
+    story += [Spacer(1, 6), Paragraph(note, S["small"])]
     doc.build(story)
     return buf.getvalue()

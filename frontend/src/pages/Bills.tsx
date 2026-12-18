@@ -95,10 +95,12 @@ export default function BillsPage() {
                 <TableCell className="text-right font-mono" data-testid={`bill-list-received-${b.bill_no}`}>{money(b.received)}</TableCell>
                 <TableCell className="text-sm whitespace-nowrap">
                   {b.received > 0 ? (
-                    <>
-                      {MODE_LABEL[b.mode]}
-                      {b.account_name && <div className="text-xs text-muted-foreground">{b.account_name}</div>}
-                    </>
+                    (b.paid_by.length ? b.paid_by : [{ mode: b.mode, account_name: b.account_name, amount: b.received }]).map((p, k) => (
+                      <div key={k} data-testid={`bill-paidby-${b.bill_no}-${k}`}>
+                        {MODE_LABEL[p.mode]} <span className="font-mono text-xs">{money(p.amount)}</span>
+                        {p.account_name && p.mode !== "cash" && <div className="text-xs text-muted-foreground">{p.account_name}</div>}
+                      </div>
+                    ))
                   ) : (
                     <span className="text-muted-foreground">On credit</span>
                   )}

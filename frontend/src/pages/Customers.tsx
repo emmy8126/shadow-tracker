@@ -10,10 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import PaymentFields, { MODE_LABEL, emptyPayment, paymentProblem } from "@/components/PaymentFields";
+import SplitPayments, { MODE_LABEL, newPart, partsProblem, partsTotal, toPayments } from "@/components/PaymentFields";
+import type { PartRow } from "@/components/PaymentFields";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { errorText, money } from "@/lib/departments";
-import type { CustomerCreate, CustomerView, MoneyAccount, MoneyAccountCreate, PaymentIn, Receipt } from "@/lib/types";
+import type { CustomerCreate, CustomerView, MoneyAccount, MoneyAccountCreate, Receipt, ReceiveCreate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const slug = (s: string) => s.toLowerCase().replace(/\s+/g, "-");
@@ -86,18 +87,19 @@ export function CustomerDialog({ trigger, customer, onSaved }: { trigger: ReactE
 function ReceiveDialog({ customer }: { customer: CustomerView }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [pay, setPay] = useState<PaymentIn>(emptyPayment());
-  const [amountText, setAmountText] = useState("");
+  const [parts, setParts] = useState<PartRow[]>([newPart()]);
+  const [notes, setNotes] = useState("");
+  const total = partsTotal(parts);
   const m = useMutation({
-    mutationFn: (body: PaymentIn) => apiPost<Receipt>(`/customers/${customer.id}/receipts`, body),
-    onSuccess: (r) => {
-      toast.success(`${money(r.amount)} received from ${r.customer_name}`);
+    mutationFn: (body: ReceiveCreate) => apiPost<Receipt[]>(`/customers/${customer.id}/receipts`, body),
+    onSuccess: (rs) => {
+      toast.success(`${money(rs.reduce((s, r) => s + r.amount, 0))} received from ${customer.name}`);
       qc.invalidateQueries();
       setOpen(false);
     },
     onError: (e) => toast.error(errorText(e)),
   });
-  const problem = pay.amount <= 0 ? "Enter the amount" : paymentProblem(pay);
+  const problem = total <= 0 ? "Enter the amount" : partsProblem(parts);
   return (
     <Dialog
       open={open}
@@ -105,8 +107,8 @@ function ReceiveDialog({ customer }: { customer: CustomerView }) {
         setOpen(o);
         if (o) {
           const due = customer.closing_balance > 0 ? customer.closing_balance : 0;
-          setPay({ ...emptyPayment(), amount: due });
-          setAmountText(due ? String(due) : "");
+          setParts([newPart("upi", due ? String(due) : "")]);
+          setNotes("");
         }
       }}
     >
@@ -122,17 +124,17 @@ function ReceiveDialog({ customer }: { customer: CustomerView }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!problem) m.mutate(pay);
+            if (!problem) m.mutate({ payments: toPayments(parts), notes: notes.trim() });
           }}
         >
-          <PaymentFields prefix="receive" value={pay} onChange={setPay} amountText={amountText} onAmountText={setAmountText} />
+          <SplitPayments prefix="receive" rows={parts} onChange={setParts} />
           <div className="space-y-1.5">
             <Label htmlFor="receive-notes">Note (optional)</Label>
-            <Input id="receive-notes" value={pay.notes} onChange={(e) => setPay({ ...pay, notes: e.target.value })} placeholder="e.g. UPI ref" data-testid="receive-notes-input" />
+            <Input id="receive-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. UPI ref" data-testid="receive-notes-input" />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={!!problem || m.isPending} data-testid="receive-submit-button">
-              {m.isPending ? "Saving…" : `Record ${money(pay.amount)}`}
+              {m.isPending ? "Saving…" : `Record ${money(total)}`}
             </Button>
           </DialogFooter>
         </form>

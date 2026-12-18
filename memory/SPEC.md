@@ -75,3 +75,10 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Frontend PdfButtons: "PDF" downloads to device; "Share" (only where the browser can share files, i.e. phones) opens share sheet → WhatsApp. Toast after saving a bill has "Save PDF" action.
 - Customer statement: GET /api/customers/{id}/statement → {customer, entries[date, kind bill|receipt, ref, description, debit, credit, running balance]} starting from opening balance. Page /customers/:id/statement.
 - Daily summary email now has "Today's bills & collection": bills count/billed/received, received grouped by mode + account, list of today's bills.
+
+## v9 additions — split payments, ledgers, menu tabs, tag sheets
+- Bill PDF shows item name only (no internal batch code).
+- Split payments: BillCreate.payments: PaymentIn[] (0..8 parts, each upi/cash/bank/creditor with its own account/vendor); one Receipt per part; Bill.paid_by: PaidPart[] {mode, account_name, amount}. POST /api/customers/{id}/receipts body ReceiveCreate {payments: PaymentIn[], notes} → Receipt[]. Frontend SplitPayments component (components/PaymentFields.tsx).
+- Ledgers (routers/ledgers.py, models/ledgers.py): GET /api/ledgers → debtors (customers + debtor heads) & creditors (vendors: fabric value with rate − vendor payments; fabricators/cast: returns × rate − payments; creditor heads). GET /api/ledgers/{customer|vendor|worker|head}/{id}/statement (+ .pdf) with opening, lines (plus/minus/running balance), closing. Heads: POST /api/ledger-heads {name, kind debtor|creditor, phone, opening_balance}; POST /api/ledger-heads/{id}/entries {type charge|payment, amount, notes}; POST /api/ledger-entries/{id}/void. Pages /ledgers, /ledgers/:party/:id.
+- Menu: sidebar tabs Shop (Bills, Customers, Debtors & Creditors, Shop Stock; header "New Bill") / Production (Overview, Lots, Fabric, Vendors, Team, Payments, History, Reports, Cutting..Pressing). Tab derived from URL.
+- Print tags: choose which tags (checkboxes) and tags per A4 page (1/2/4/6/8); each page printed as its own sheet.

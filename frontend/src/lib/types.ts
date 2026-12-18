@@ -394,8 +394,19 @@ export interface BillItem {
 export interface BillCreate {
   customer_id: string;
   items: BillItemIn[];
-  payment: PaymentIn;
+  payments: PaymentIn[];
   notes: string;
+}
+
+export interface ReceiveCreate {
+  payments: PaymentIn[];
+  notes: string;
+}
+
+export interface PaidPart {
+  mode: PayMode;
+  account_name: string;
+  amount: number;
 }
 
 export interface Bill {
@@ -409,6 +420,7 @@ export interface Bill {
   received: number;
   mode: PayMode;
   account_name: string;
+  paid_by: PaidPart[];
   notes: string;
   cancelled: boolean;
   created_at: string;
@@ -436,4 +448,80 @@ export interface StatementEntry {
 export interface Statement {
   customer: CustomerView;
   entries: StatementEntry[];
+}
+
+// ---------- Ledgers (mirrors backend/models/ledgers.py) ----------
+export type LedgerKind = "debtor" | "creditor";
+export type PartyType = "customer" | "vendor" | "worker" | "head";
+
+export interface LedgerHead {
+  id: string;
+  name: string;
+  kind: LedgerKind;
+  phone: string;
+  opening_balance: number;
+  created_at: string;
+}
+
+export interface LedgerHeadCreate {
+  name: string;
+  kind: LedgerKind;
+  phone: string;
+  opening_balance: number;
+}
+
+export interface LedgerEntry {
+  id: string;
+  head_id: string;
+  type: "charge" | "payment";
+  amount: number;
+  notes: string;
+  voided: boolean;
+  created_at: string;
+}
+
+export interface LedgerEntryCreate {
+  type: "charge" | "payment";
+  amount: number;
+  notes: string;
+}
+
+export interface LedgerRow {
+  party: PartyType;
+  id: string;
+  name: string;
+  subtitle: string;
+  balance: number;
+}
+
+export interface Ledgers {
+  debtors: LedgerRow[];
+  creditors: LedgerRow[];
+  total_debtors: number;
+  total_creditors: number;
+}
+
+export interface LedgerLine {
+  date: string;
+  ref: string;
+  description: string;
+  plus: number;
+  minus: number;
+  balance: number;
+  entry_id: string;
+}
+
+export interface LedgerStatement {
+  party: PartyType;
+  id: string;
+  kind: LedgerKind;
+  name: string;
+  subtitle: string;
+  opening_balance: number;
+  plus_label: string;
+  minus_label: string;
+  lines: LedgerLine[];
+  total_plus: number;
+  total_minus: number;
+  closing_balance: number;
 }

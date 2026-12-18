@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import PaymentFields, { emptyPayment, paymentProblem } from "@/components/PaymentFields";
+import SplitPayments, { newPart, partsProblem, partsTotal, toPayments } from "@/components/PaymentFields";
+import type { PartRow } from "@/components/PaymentFields";
 import { CustomerDialog } from "@/pages/Customers";
 import { apiDownload, apiGet, apiPost } from "@/lib/api";
 import { errorText, fmt, money } from "@/lib/departments";
-import type { Bill, BillCreate, CustomerView, PaymentIn, StockUnit } from "@/lib/types";
+import type { Bill, BillCreate, CustomerView, StockUnit } from "@/lib/types";
 
 interface Row {
   unit_id: string;
@@ -27,8 +28,8 @@ export default function NewBillPage() {
   const [params] = useSearchParams();
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
   const [rows, setRows] = useState<Row[]>([blank(params.get("unit") ?? "")]);
-  const [pay, setPay] = useState<PaymentIn>(emptyPayment());
-  const [amountText, setAmountText] = useState("");
+  const [parts, setParts] = useState<PartRow[]>([newPart()]);
+  const received = partsTotal(parts);
   const [notes, setNotes] = useState("");
 
   const customers = useQuery({ queryKey: ["customers"], queryFn: () => apiGet<CustomerView[]>("/customers") });
@@ -48,14 +49,14 @@ export default function NewBillPage() {
   const filled = lines.filter((l) => l.r.unit_id || l.r.qty || l.r.rate);
   const total = filled.reduce((s, l) => s + l.amount, 0);
   const pieces = filled.reduce((s, l) => s + l.q, 0);
-  const balanceAfter = (cust?.closing_balance ?? 0) + total - pay.amount;
+  const balanceAfter = (cust?.closing_balance ?? 0) + total - received;
   const problem = !customerId
     ? "Choose a customer"
     : filled.length === 0
       ? "Add at least one item"
       : filled.some((l) => !l.ok)
         ? "Each item needs pieces and a rate, within the Shop stock"
-        : paymentProblem(pay);
+        : partsProblem(parts);
 
   const m = useMutation({
     mutationFn: (body: BillCreate) => apiPost<Bill>("/bills", body),
@@ -76,7 +77,7 @@ export default function NewBillPage() {
     m.mutate({
       customer_id: customerId,
       items: filled.map((l) => ({ unit_id: l.r.unit_id, quantity: l.q, rate: l.rate })),
-      payment: pay,
+      payments: toPayments(parts),
       notes: notes.trim(),
     });
   };
@@ -193,10 +194,14 @@ export default function NewBillPage() {
             <div className="flex justify-between items-baseline"><span className="text-sm text-muted-foreground">Bill total</span><span className="font-mono text-2xl font-semibold" data-testid="bill-total">{money(total)}</span></div>
           </div>
           <div className="border-t pt-4">
-            <PaymentFields prefix="bill-pay" value={pay} onChange={setPay} amountText={amountText} onAmountText={setAmountText} />
-            <Button type="button" variant="link" className="px-0 h-auto mt-1" onClick={() => { setAmountText(String(total)); setPay({ ...pay, amount: total }); }} data-testid="bill-pay-full-button">
-              Received full amount
-            </Button>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium">Money received</span>
+              <Button type="button" variant="link" className="px-0 h-auto" onClick={() => setParts(parts.length === 1 ? [{ ...parts[0], amount: String(total) }] : parts)} disabled={parts.length > 1} data-testid="bill-pay-full-button">
+                Full amount
+              </Button>
+            </div>
+            <SplitPayments prefix="bill-pay" rows={parts} onChange={setParts} />
+            <p className="text-xs text-muted-foreground mt-2">Leave empty if the whole bill is on credit.</p>
           </div>
           {cust && (
             <div className="border-t pt-3 flex justify-between text-sm">

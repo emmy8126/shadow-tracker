@@ -18,10 +18,10 @@ def _aware(doc: dict) -> dict:
     return doc
 
 
-async def _earned_by_worker(workers: dict[str, dict]) -> dict[str, tuple[int, float]]:
-    """(pieces returned, amount earned) per worker. Uses the rate saved on each return; older
+async def earning_lines(workers: dict[str, dict]) -> list[tuple[str, dict, float]]:
+    """(worker_id, return movement, rate) for every return. Uses the rate saved on each return; older
     returns without a saved rate, or found only by code, use the worker's current rate."""
-    out: dict[str, tuple[int, float]] = {}
+    out: list[tuple[str, dict, float]] = []
     unit_owner: dict[tuple, str] = {}
     for u in await db.stock_units.find({}, {"_id": 0, "lot_id": 1, "full_code": 1, "department": 1,
                                              "fab_worker_id": 1, "cast_worker_id": 1}).to_list(100000):
@@ -30,8 +30,9 @@ async def _earned_by_worker(workers: dict[str, dict]) -> dict[str, tuple[int, fl
             unit_owner[(u["lot_id"], u["full_code"], u["department"])] = wid
     moves = await db.movements.find(
         {"type": "move", "undone": {"$ne": True}, "from_department": {"$in": ["fabrication", "cast"]}},
-        {"_id": 0, "lot_id": 1, "from_code": 1, "from_department": 1, "quantity": 1, "pay_worker_id": 1, "pay_rate": 1},
-    ).to_list(100000)
+        {"_id": 0, "lot_id": 1, "from_code": 1, "from_department": 1, "quantity": 1, "pay_worker_id": 1, "pay_rate": 1,
+         "created_at": 1, "item_name": 1, "to_department": 1},
+    ).sort("created_at", 1).to_list(100000)
     for m in moves:
         wid = m.get("pay_worker_id") or unit_owner.get((m["lot_id"], m["from_code"], m["from_department"]))
         if wid not in workers:
@@ -39,8 +40,16 @@ async def _earned_by_worker(workers: dict[str, dict]) -> dict[str, tuple[int, fl
         rate = m.get("pay_rate")
         if rate is None:
             rate = float(workers[wid].get("rate", 0) or 0)
+        out.append((wid, m, float(rate)))
+    return out
+
+
+async def _earned_by_worker(workers: dict[str, dict]) -> dict[str, tuple[int, float]]:
+    """(pieces returned, amount earned) per worker."""
+    out: dict[str, tuple[int, float]] = {}
+    for wid, m, rate in await earning_lines(workers):
         pcs, amt = out.get(wid, (0, 0.0))
-        out[wid] = (pcs + int(m["quantity"]), amt + int(m["quantity"]) * float(rate))
+        out[wid] = (pcs + int(m["quantity"]), amt + int(m["quantity"]) * rate)
     return out
 
 
