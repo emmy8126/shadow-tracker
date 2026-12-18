@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ArrowLeftRight, ClipboardEdit, Printer, Search, ShoppingBag, Tag as TagIcon } from "lucide-react";
+import LowStockPanel from "@/components/LowStockPanel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,7 +44,7 @@ export default function DepartmentPage() {
             <span className="text-lg text-muted-foreground font-medium">pcs</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {next ? `Pieces here now. Use Move to send them to ${DEPT_LABEL[next]}.` : "Pieces at the shop. Use Sell when they are sold."}
+            {next ? `Pieces here now. Use Move to send them to ${DEPT_LABEL[next]}.` : "Pieces at the shop. Use Bill when they are sold."}
           </p>
         </div>
         {rows.length > 0 && (
@@ -62,6 +63,8 @@ export default function DepartmentPage() {
           ))}
         </div>
       )}
+
+      {department === "shop" && <LowStockPanel />}
 
       {department === "cutting" && inProgress.length > 0 && (
         <section className="rounded-lg border border-amber-200 bg-amber-50/60" data-testid="dept-cutting-in-progress">

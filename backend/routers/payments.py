@@ -5,10 +5,18 @@ from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException
 
 from lib.db import db
+from lib.dates import paid_on
 from lib.owner import require_owner
 from models.production import Payment, PaymentCreate, PaymentSummaryRow
 
 router = APIRouter(dependencies=[Depends(require_owner)])
+
+
+def _when(day: str):
+    try:
+        return paid_on(day)
+    except ValueError as e:
+        raise HTTPException(400, str(e) if "future" in str(e) else "Invalid date")
 
 
 def _aware(doc: dict) -> dict:
@@ -85,7 +93,7 @@ async def record_payment(body: PaymentCreate):
     w = await db.workers.find_one({"id": body.worker_id, "role": {"$in": ["fabrication", "cast"]}}, {"_id": 0})
     if not w:
         raise HTTPException(404, "Person not found")
-    p = Payment(worker_id=w["id"], worker_name=w["name"], worker_code=w["code"], amount=round(body.amount, 2),
+    p = Payment(worker_id=w["id"], worker_name=w["name"], worker_code=w["code"], amount=round(body.amount, 2), created_at=_when(body.date),
                 notes=body.notes.strip())
     await db.payments.insert_one(p.model_dump())
     return p

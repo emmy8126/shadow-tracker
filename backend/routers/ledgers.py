@@ -11,6 +11,7 @@ from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException
 
 from lib.db import db
+from lib.dates import paid_on
 from lib.owner import require_owner
 from lib.pdfs import ledger_pdf
 from models.ledgers import (
@@ -21,6 +22,13 @@ from routers.payments import earning_lines, payment_summary
 from routers.vendors import vendor_report
 
 router = APIRouter(dependencies=[Depends(require_owner)])
+
+
+def _when(day: str):
+    try:
+        return paid_on(day)
+    except ValueError as e:
+        raise HTTPException(400, str(e) if "future" in str(e) else "Invalid date")
 ROLE = {"fabrication": "Fabricator", "cast": "Cast"}
 
 
@@ -136,7 +144,8 @@ async def create_head(body: LedgerHeadCreate):
 async def add_entry(head_id: str, body: LedgerEntryCreate):
     if not await db.ledger_heads.find_one({"id": head_id}):
         raise HTTPException(404, "Ledger head not found")
-    e = LedgerEntry(head_id=head_id, type=body.type, amount=round(body.amount, 2), notes=body.notes.strip())
+    e = LedgerEntry(head_id=head_id, type=body.type, amount=round(body.amount, 2), notes=body.notes.strip(),
+                    created_at=_when(body.date))
     await db.ledger_entries.insert_one(e.model_dump())
     return e
 

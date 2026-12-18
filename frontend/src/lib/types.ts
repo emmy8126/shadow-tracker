@@ -96,6 +96,7 @@ export interface VendorPaymentCreate {
   vendor_id: string;
   amount: number;
   notes: string;
+  date: string;
 }
 
 export interface SizeCount {
@@ -245,6 +246,7 @@ export interface PaymentCreate {
   worker_id: string;
   amount: number;
   notes: string;
+  date: string;
 }
 
 export interface PaymentSummaryRow {
@@ -401,6 +403,7 @@ export interface BillCreate {
 export interface ReceiveCreate {
   payments: PaymentIn[];
   notes: string;
+  date: string;
 }
 
 export interface PaidPart {
@@ -484,6 +487,7 @@ export interface LedgerEntryCreate {
   type: "charge" | "payment";
   amount: number;
   notes: string;
+  date: string;
 }
 
 export interface LedgerRow {
@@ -524,4 +528,36 @@ export interface LedgerStatement {
   total_plus: number;
   total_minus: number;
   closing_balance: number;
+}
+
+export interface Today {
+  date: string;
+}
+
+export interface OverdueRow {
+  customer_id: string;
+  name: string;
+  phone: string;
+  balance: number;
+  overdue_amount: number;
+  oldest_unpaid: string;
+  days: number;
+}
+
+export interface LowStockItem {
+  item_name: string;
+  shop: number;
+  pressing: number;
+  threshold: number;
+  low: boolean;
+}
+
+export interface LowStock {
+  default_threshold: number;
+  items: LowStockItem[];
+}
+
+export interface LowStockUpdate {
+  item_name: string;
+  threshold: number;
 }

@@ -58,6 +58,7 @@ class ReceiveCreate(BaseModel):
     """Money received later, possibly split across UPI / cash / bank / creditor."""
     payments: list[PaymentIn] = Field(min_length=1, max_length=8)
     notes: str = Field(default="", max_length=200)
+    date: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
 
 
 class PaidPart(BaseModel):
@@ -152,3 +153,36 @@ class StatementEntry(BaseModel):
 class Statement(BaseModel):
     customer: CustomerView
     entries: list[StatementEntry]
+
+
+class Today(BaseModel):
+    date: str
+
+
+class OverdueRow(BaseModel):
+    customer_id: str
+    name: str
+    phone: str = ""
+    balance: float
+    overdue_amount: float
+    oldest_unpaid: datetime
+    days: int
+
+
+class LowStockItem(BaseModel):
+    item_name: str
+    shop: int
+    pressing: int
+    threshold: int
+    low: bool
+
+
+class LowStock(BaseModel):
+    default_threshold: int
+    items: list[LowStockItem]
+
+
+class LowStockUpdate(BaseModel):
+    """item_name empty = change the default for all items."""
+    item_name: str = ""
+    threshold: int = Field(ge=0, le=1000000)

@@ -13,8 +13,10 @@ from fastapi.responses import Response
 from pymongo.errors import DuplicateKeyError
 
 from lib.db import db
+from lib.dates import paid_on, today_iso
 from lib.owner import require_owner
 from models.billing import (
+    LowStock, LowStockItem, LowStockUpdate, OverdueRow, Today,
     Bill, BillCreate, BillItem, Customer, CustomerCreate, CustomerUpdate, CustomerView,
     MoneyAccount, MoneyAccountCreate, PaidPart, PaymentIn, Receipt, ReceiveCreate, ShopSettings, ShopSettingsUpdate, Statement, StatementEntry,
 )
@@ -23,6 +25,13 @@ from models.production import Movement, VendorPayment, now_utc
 from routers.production import _next_seq_code
 
 router = APIRouter(dependencies=[Depends(require_owner)])
+
+
+def _when(day: str):
+    try:
+        return paid_on(day)
+    except ValueError as e:
+        raise HTTPException(400, str(e) if "future" in str(e) else "Invalid date")
 SAMPLE_ACCOUNTS = ["Shop UPI (rename me)", "Owner Bank (rename me)"]
 MODE_LABEL = {"upi": "UPI", "cash": "Cash", "bank": "Bank transfer", "creditor": "Creditor's account"}
 
@@ -118,7 +127,8 @@ async def update_customer(customer_id: str, body: CustomerUpdate):
 
 # ---------- Receipts ----------
 
-async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None, notes: str = "") -> Receipt | None:
+async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None, notes: str = "", when=None) -> Receipt | None:
+    when = when or now_utc()
     if pay.amount <= 0:
         return None
     account_name, account_id, vp_id = "", "", ""
@@ -134,14 +144,14 @@ async def _record_receipt(cust: dict, pay: PaymentIn, bill: dict | None = None, 
         account_name, account_id = v["name"], v["id"]
         ref = f"bill {bill['bill_no']}" if bill else "a receipt"
         vp = VendorPayment(vendor_id=v["id"], vendor_name=v["name"], amount=pay.amount,
-                           notes=f"Paid by customer {cust['name']} ({ref})")
+                           notes=f"Paid by customer {cust['name']} ({ref})", created_at=when)
         await db.vendor_payments.insert_one(vp.model_dump())
         vp_id = vp.id
     else:
         account_name = "Cash in hand"
     r = Receipt(customer_id=cust["id"], customer_name=cust["name"], bill_id=(bill or {}).get("id", ""),
                 bill_no=(bill or {}).get("bill_no", ""), amount=pay.amount, mode=pay.mode, account_id=account_id,
-                account_name=account_name, vendor_payment_id=vp_id, notes=(pay.notes or notes).strip())
+                account_name=account_name, vendor_payment_id=vp_id, notes=(pay.notes or notes).strip(), created_at=when)
     await db.receipts.insert_one(r.model_dump())
     return r
 
@@ -170,9 +180,10 @@ async def receive_payment(customer_id: str, body: ReceiveCreate) -> list[Receipt
     parts = [p for p in body.payments if p.amount > 0]
     if not parts:
         raise HTTPException(400, "Enter the amount received")
+    when = _when(body.date)
     for p in parts:
         await _validate_payment(p)
-    return [r for p in parts if (r := await _record_receipt(cust, p, notes=body.notes))]
+    return [r for p in parts if (r := await _record_receipt(cust, p, notes=body.notes, when=when))]
 
 
 async def _void_receipt(doc: dict) -> None:
@@ -360,3 +371,71 @@ async def bill_pdf_download(bill_id: str):
     balance = views[0].closing_balance if views else 0
     data = bill_pdf((await _shop()).model_dump(), _aware(b), balance)
     return _pdf(data, _file_name("Bill", b["bill_no"], b["customer_name"]))
+
+
+# ---------- Today / overdue customers / shop low stock ----------
+
+@router.get("/today", response_model=Today)
+async def today():
+    return Today(date=today_iso())
+
+
+@router.get("/customers/overdue", response_model=list[OverdueRow])
+async def overdue_customers(days: int = 30):
+    """Money still owed from charges older than `days`. Payments clear the oldest charges first
+    (opening balance, dated when the customer was added, then bills by date)."""
+    from datetime import datetime, timedelta, timezone as tz
+    cutoff = datetime.now(tz.utc) - timedelta(days=max(days, 0))
+    out = []
+    for c in await _customer_views({}):
+        if c.closing_balance <= 0.009:
+            continue
+        charges = [(_aware({"created_at": c.created_at})["created_at"], c.opening_balance)] if c.opening_balance > 0 else []
+        for b in await db.bills.find({"customer_id": c.id, "cancelled": False}, {"_id": 0, "created_at": 1, "total": 1}).to_list(5000):
+            charges.append((_aware(b)["created_at"], b["total"]))
+        charges.sort(key=lambda x: x[0])
+        paid = c.received + max(-c.opening_balance, 0)
+        overdue, oldest = 0.0, None
+        for when, amt in charges:
+            left = amt - min(paid, amt)
+            paid = max(paid - amt, 0)
+            if left > 0.009 and when < cutoff:
+                overdue += left
+                oldest = oldest or when
+        if overdue > 0.009 and oldest:
+            out.append(OverdueRow(customer_id=c.id, name=c.name, phone=c.phone, balance=c.closing_balance,
+                                  overdue_amount=round(overdue, 2), oldest_unpaid=oldest,
+                                  days=(datetime.now(tz.utc) - oldest).days))
+    return sorted(out, key=lambda r: -r.overdue_amount)
+
+
+DEFAULT_LOW = 20
+
+
+def _key(name: str) -> str:
+    return name.strip().replace(".", "_").replace("$", "_")
+
+
+@router.get("/shop/low-stock", response_model=LowStock)
+async def low_stock():
+    from routers.production import stock_by_item
+    cfg = await db.settings.find_one({"id": "low_stock"}, {"_id": 0}) or {}
+    default = int(cfg.get("default_threshold", DEFAULT_LOW))
+    per = cfg.get("thresholds", {})
+    items = []
+    for r in await stock_by_item():
+        th = int(per.get(_key(r.item_name), default))
+        shop = int(r.stock.get("shop", 0))
+        items.append(LowStockItem(item_name=r.item_name, shop=shop, pressing=int(r.stock.get("pressing", 0)),
+                                  threshold=th, low=th > 0 and shop < th))
+    items.sort(key=lambda i: (not i.low, i.item_name))
+    return LowStock(default_threshold=default, items=items)
+
+
+@router.put("/shop/low-stock", response_model=LowStock)
+async def set_low_stock(body: LowStockUpdate):
+    if body.item_name.strip():
+        await db.settings.update_one({"id": "low_stock"}, {"$set": {f"thresholds.{_key(body.item_name)}": body.threshold}}, upsert=True)
+    else:
+        await db.settings.update_one({"id": "low_stock"}, {"$set": {"default_threshold": body.threshold}}, upsert=True)
+    return await low_stock()

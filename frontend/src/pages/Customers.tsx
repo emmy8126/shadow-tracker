@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Check, IndianRupee, Pencil, Plus } from "lucide-react";
+import OverdueCustomers from "@/components/OverdueCustomers";
+import PaidDateField from "@/components/PaidDateField";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -89,6 +91,7 @@ function ReceiveDialog({ customer }: { customer: CustomerView }) {
   const [open, setOpen] = useState(false);
   const [parts, setParts] = useState<PartRow[]>([newPart()]);
   const [notes, setNotes] = useState("");
+  const [date, setDate] = useState("");
   const total = partsTotal(parts);
   const m = useMutation({
     mutationFn: (body: ReceiveCreate) => apiPost<Receipt[]>(`/customers/${customer.id}/receipts`, body),
@@ -109,6 +112,7 @@ function ReceiveDialog({ customer }: { customer: CustomerView }) {
           const due = customer.closing_balance > 0 ? customer.closing_balance : 0;
           setParts([newPart("upi", due ? String(due) : "")]);
           setNotes("");
+          setDate("");
         }
       }}
     >
@@ -124,10 +128,11 @@ function ReceiveDialog({ customer }: { customer: CustomerView }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!problem) m.mutate({ payments: toPayments(parts), notes: notes.trim() });
+            if (!problem) m.mutate({ payments: toPayments(parts), notes: notes.trim(), date });
           }}
         >
           <SplitPayments prefix="receive" rows={parts} onChange={setParts} />
+          <PaidDateField value={date} onChange={setDate} testid="receive-date-input" />
           <div className="space-y-1.5">
             <Label htmlFor="receive-notes">Note (optional)</Label>
             <Input id="receive-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. UPI ref" data-testid="receive-notes-input" />
@@ -308,6 +313,8 @@ export default function CustomersPage() {
         </section>
         <AccountsCard />
       </div>
+
+      <OverdueCustomers />
 
       <section className="rounded-xl border bg-card overflow-x-auto">
         <h2 className="font-semibold p-5 pb-3">Money received</h2>

@@ -8,10 +8,18 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from lib.dates import today_iso
 from lib.db import db
+from lib.dates import paid_on
 from lib.owner import require_owner
 from models.production import VendorPayment, VendorPaymentCreate, VendorReportRow
 
 router = APIRouter(dependencies=[Depends(require_owner)])
+
+
+def _when(day: str):
+    try:
+        return paid_on(day)
+    except ValueError as e:
+        raise HTTPException(400, str(e) if "future" in str(e) else "Invalid date")
 
 
 def _tz() -> ZoneInfo:
@@ -75,7 +83,8 @@ async def record_vendor_payment(body: VendorPaymentCreate):
     v = await db.vendors.find_one({"id": body.vendor_id}, {"_id": 0})
     if not v:
         raise HTTPException(404, "Vendor not found")
-    p = VendorPayment(vendor_id=v["id"], vendor_name=v["name"], amount=round(body.amount, 2), notes=body.notes.strip())
+    p = VendorPayment(vendor_id=v["id"], vendor_name=v["name"], amount=round(body.amount, 2), notes=body.notes.strip(),
+                      created_at=_when(body.date))
     await db.vendor_payments.insert_one(p.model_dump())
     return p
 

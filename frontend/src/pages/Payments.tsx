@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { IndianRupee } from "lucide-react";
 import { Link } from "react-router-dom";
+import PaidDateField from "@/components/PaidDateField";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ function PayDialog({ row }: { row: PaymentSummaryRow }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
+  const [date, setDate] = useState("");
   const m = useMutation({
     mutationFn: (body: PaymentCreate) => apiPost<Payment>("/payments", body),
     onSuccess: (p) => {
@@ -32,6 +34,7 @@ function PayDialog({ row }: { row: PaymentSummaryRow }) {
       qc.invalidateQueries({ queryKey: ["payment-summary"] });
       setOpen(false);
       setNotes("");
+      setDate("");
     },
     onError: (e) => toast.error(errorText(e)),
   });
@@ -61,13 +64,14 @@ function PayDialog({ row }: { row: PaymentSummaryRow }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (n > 0) m.mutate({ worker_id: row.worker_id, amount: n, notes: notes.trim() });
+            if (n > 0) m.mutate({ worker_id: row.worker_id, amount: n, notes: notes.trim(), date });
           }}
         >
           <div className="space-y-1.5">
             <Label htmlFor="pay-amount">Amount (₹)</Label>
             <Input id="pay-amount" type="number" min="0" step="0.01" className="font-mono" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount-input" />
           </div>
+          <PaidDateField value={date} onChange={setDate} testid="pay-date-input" label="Date paid" />
           <div className="space-y-1.5">
             <Label htmlFor="pay-notes">Note (optional)</Label>
             <Input id="pay-notes" placeholder="e.g. Cash, week 12" value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="pay-notes-input" />

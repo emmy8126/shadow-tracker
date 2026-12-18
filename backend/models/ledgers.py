@@ -41,6 +41,7 @@ class LedgerEntryCreate(BaseModel):
     type: Literal["charge", "payment"]
     amount: float = Field(gt=0)
     notes: str = Field(default="", max_length=200)
+    date: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
 
 
 class LedgerRow(BaseModel):

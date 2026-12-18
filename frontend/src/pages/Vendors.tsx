@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { IndianRupee, Plus } from "lucide-react";
+import PaidDateField from "@/components/PaidDateField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ function PayVendorDialog({ row }: { row: VendorReportRow }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
+  const [date, setDate] = useState("");
   const n = Number(amount) || 0;
   const m = useMutation({
     mutationFn: (body: VendorPaymentCreate) => apiPost<VendorPayment>("/vendor-payments", body),
@@ -34,6 +36,7 @@ function PayVendorDialog({ row }: { row: VendorReportRow }) {
       invalidateVendor(qc);
       setOpen(false);
       setNotes("");
+      setDate("");
     },
     onError: (e) => toast.error(errorText(e)),
   });
@@ -59,13 +62,14 @@ function PayVendorDialog({ row }: { row: VendorReportRow }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (n > 0) m.mutate({ vendor_id: row.vendor_id, amount: n, notes: notes.trim() });
+            if (n > 0) m.mutate({ vendor_id: row.vendor_id, amount: n, notes: notes.trim(), date });
           }}
         >
           <div className="space-y-1.5">
             <Label htmlFor="vpay-amount">Amount (₹)</Label>
             <Input id="vpay-amount" type="number" min="0" step="0.01" className="font-mono" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="vendor-pay-amount-input" />
           </div>
+          <PaidDateField value={date} onChange={setDate} testid="vendor-pay-date-input" label="Date paid" />
           <div className="space-y-1.5">
             <Label htmlFor="vpay-notes">Note (optional)</Label>
             <Input id="vpay-notes" placeholder="e.g. Cheque no., UPI ref" value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="vendor-pay-notes-input" />

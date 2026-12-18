@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ArrowLeft, Plus } from "lucide-react";
+import PaidDateField from "@/components/PaidDateField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ function EntryDialog({ st, type }: { st: LedgerStatement; type: "charge" | "paym
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
+  const [date, setDate] = useState("");
   const label = type === "charge" ? st.plus_label : st.minus_label;
   const m = useMutation({
     mutationFn: (body: LedgerEntryCreate) => apiPost<LedgerEntry>(`/ledger-heads/${st.id}/entries`, body),
@@ -39,6 +41,7 @@ function EntryDialog({ st, type }: { st: LedgerStatement; type: "charge" | "paym
         if (o) {
           setAmount("");
           setNotes("");
+          setDate("");
         }
       }}
     >
@@ -54,13 +57,14 @@ function EntryDialog({ st, type }: { st: LedgerStatement; type: "charge" | "paym
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (n > 0) m.mutate({ type, amount: n, notes: notes.trim() });
+            if (n > 0) m.mutate({ type, amount: n, notes: notes.trim(), date });
           }}
         >
           <div className="space-y-1.5">
             <Label htmlFor="entry-amount">Amount (₹)</Label>
             <Input id="entry-amount" type="number" min="0" step="0.01" className="font-mono" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="ledger-entry-amount-input" />
           </div>
+          <PaidDateField value={date} onChange={setDate} testid="ledger-entry-date-input" label="Date" />
           <div className="space-y-1.5">
             <Label htmlFor="entry-notes">Details</Label>
             <Input id="entry-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. December rent, paid in cash" data-testid="ledger-entry-notes-input" />
