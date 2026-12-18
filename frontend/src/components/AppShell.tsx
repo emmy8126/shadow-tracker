@@ -23,6 +23,14 @@ const NAV = [
   { to: "/reports", label: "Reports & Export", icon: FileSpreadsheet, testid: "nav-link-reports" },
 ];
 
+const DEPT_NAV = [
+  { to: "/department/cutting", label: "Cutting", dot: "bg-indigo-400" },
+  { to: "/department/fabrication", label: "Fabrication", dot: "bg-sky-400" },
+  { to: "/department/cast", label: "Cast", dot: "bg-purple-400" },
+  { to: "/department/pressing", label: "Pressing", dot: "bg-amber-400" },
+  { to: "/department/shop", label: "Shop", dot: "bg-green-500" },
+];
+
 function PrivateScreen() {
   return (
     <div className="min-h-screen grid place-items-center p-6" data-testid="private-app-screen">
@@ -52,7 +60,7 @@ export default function AppShell() {
   if (me.error instanceof ApiError && me.error.status === 403) return <PrivateScreen />;
 
   const sidebar = (prefix: string) => (
-    <nav className="flex flex-col gap-1 p-3">
+    <nav className="flex flex-col gap-0.5 p-3 overflow-y-auto">
       {NAV.map((n) => (
         <NavLink
           key={n.to}
@@ -68,6 +76,24 @@ export default function AppShell() {
           }
         >
           <n.icon className="size-4" />
+          {n.label}
+        </NavLink>
+      ))}
+      <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Departments</div>
+      {DEPT_NAV.map((n) => (
+        <NavLink
+          key={n.to}
+          to={n.to}
+          data-testid={`${prefix}nav-dept-${n.label.toLowerCase()}`}
+          onClick={() => setMobileOpen(false)}
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150",
+              isActive ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
+            )
+          }
+        >
+          <span className={cn("size-2 rounded-full ml-1 mr-1", n.dot)} />
           {n.label}
         </NavLink>
       ))}

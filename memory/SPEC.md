@@ -49,3 +49,9 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Piece-rate pay: workers.rate (₹/pc, fabrication & cast). Each move OUT of fabrication/cast stores pay_worker_id + pay_rate (rate at that moment). Earned = Σ returned qty × saved rate (older moves fall back to current rate); undone moves excluded.
 - payments collection {id, worker_id, worker_name, worker_code, amount>0, notes, voided}. GET /api/payments/summary?role=, GET /api/payments, POST /api/payments, POST /api/payments/{id}/void (soft cancel). Page /payments.
 - Overdue alert: settings.daily_summary.overdue_days (default 7, 1–365) via PUT /api/reports/summary-settings {overdue_days}. Worker report rows gain overdue_pieces/overdue_codes (pieces at a unit whose first arrival is older than N days). Daily email shows a red "Overdue" block when any exist.
+
+## v5 additions
+- Vendors: collection vendors {id, name}; GET/POST /api/vendors (409 on duplicate name, case-insensitive). Seeded real vendors: Shan, Kamal.
+- Fabric batch: vendor_id + supplier (= vendor name), optional rate_per_meter (₹/m). Purchase body {name, meters, batch_no?, vendor_id?, rate_per_meter?}.
+- /fabrics page is a single searchable/sortable table of all batches (vendor + status filters, totals). The old "fabric in & out" list was removed.
+- Department pages /department/:dept (cutting|fabrication|cast|pressing|shop): stock units in that dept with Move/Sell/Tag; cutting shows "cutting in progress" lots with Enter pieces. Sidebar "Departments" group; dashboard dept cards link here.

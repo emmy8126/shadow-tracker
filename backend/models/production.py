@@ -60,6 +60,8 @@ class Fabric(BaseModel):
     total_meters: float = 0
     available_meters: float = 0
     supplier: str = ""
+    vendor_id: str = ""
+    rate_per_meter: Optional[float] = None
     created_at: datetime = Field(default_factory=now_utc)
 
 
@@ -67,8 +69,21 @@ class FabricPurchaseCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     meters: float = Field(gt=0)
     batch_no: str = Field(default="", max_length=30)
-    supplier: str = ""
+    vendor_id: str = ""
+    rate_per_meter: Optional[float] = Field(default=None, ge=0)
     notes: str = ""
+
+
+class Vendor(BaseModel):
+    id: str = Field(default_factory=new_id)
+    name: str
+    batches: int = 0
+    meters: float = 0
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class VendorCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
 
 
 # ---------- Lots (cutting jobs) & stock units ----------

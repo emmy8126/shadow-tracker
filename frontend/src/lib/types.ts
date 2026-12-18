@@ -39,6 +39,8 @@ export interface Fabric {
   total_meters: number;
   available_meters: number;
   supplier: string;
+  vendor_id: string;
+  rate_per_meter: number | null;
   created_at: string;
 }
 
@@ -46,8 +48,21 @@ export interface FabricPurchaseCreate {
   name: string;
   meters: number;
   batch_no: string;
-  supplier: string;
+  vendor_id: string;
+  rate_per_meter: number | null;
   notes: string;
+}
+
+export interface Vendor {
+  id: string;
+  name: string;
+  batches: number;
+  meters: number;
+  created_at: string;
+}
+
+export interface VendorCreate {
+  name: string;
 }
 
 export interface SizeCount {

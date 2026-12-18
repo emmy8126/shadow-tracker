@@ -88,7 +88,7 @@ export default function DashboardPage() {
           {DEPARTMENTS.map((dep) => {
             const s = d?.departments.find((x) => x.department === dep);
             return (
-              <div key={dep} className="rounded-lg border bg-white p-4" data-testid={`dept-card-${dep}`}>
+              <Link key={dep} to={`/department/${dep}`} className="rounded-lg border bg-white p-4 hover:border-blue-400 hover:shadow-sm transition-[border-color,box-shadow] duration-150" data-testid={`dept-card-${dep}`}>
                 <span className={cn("rounded px-2 py-0.5 text-xs font-medium", DEPT_STYLE[dep])}>{DEPT_LABEL[dep]}</span>
                 <div className="font-mono text-2xl font-semibold mt-3" data-testid={`dept-total-${dep}`}>
                   {s ? fmt(s.total) : dash}
@@ -103,7 +103,7 @@ export default function DashboardPage() {
                   ))}
                   {s && s.items.length === 0 && <li className="text-muted-foreground text-xs">Empty</li>}
                 </ul>
-              </div>
+              </Link>
             );
           })}
         </div>

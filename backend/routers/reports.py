@@ -221,9 +221,11 @@ async def export_excel():
                    u.get("fab_name", ""), u.get("fab_code", ""), u.get("cast_name", ""), u.get("cast_code", "")])
 
     ws = wb.create_sheet("Fabric")
-    header(ws, ["Batch No", "Fabric", "Supplier", "Total bought (m)", "Available (m)", "Used (m)"])
+    header(ws, ["Batch No", "Date", "Fabric", "Vendor", "Rate (₹/m)", "Value (₹)", "Total bought (m)", "Available (m)", "Used (m)"])
     for f in await db.fabrics.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000):
-        ws.append([f.get("batch_no", ""), f["name"], f.get("supplier", ""), f["total_meters"], f["available_meters"], round(f["total_meters"] - f["available_meters"], 2)])
+        rate = f.get("rate_per_meter")
+        ws.append([f.get("batch_no", ""), f["created_at"].replace(tzinfo=timezone.utc).astimezone(tz).strftime("%Y-%m-%d"), f["name"],
+                   f.get("supplier", ""), rate, round(rate * f["total_meters"], 2) if rate else None, f["total_meters"], f["available_meters"], round(f["total_meters"] - f["available_meters"], 2)])
 
     ws = wb.create_sheet("Movement History")
     header(ws, ["Date & time", "Action", "Cut No", "Item", "From", "To", "From code", "To code", "Person", "Quantity", "Unit",

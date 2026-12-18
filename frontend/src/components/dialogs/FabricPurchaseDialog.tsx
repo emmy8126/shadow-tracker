@@ -7,15 +7,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet, apiPost } from "@/lib/api";
-import { errorText, fmt } from "@/lib/departments";
-import type { Fabric, FabricPurchaseCreate, NextCode } from "@/lib/types";
+import { errorText, fmt, money } from "@/lib/departments";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Fabric, FabricPurchaseCreate, NextCode, Vendor, VendorCreate } from "@/lib/types";
 
 export default function FabricPurchaseDialog({ trigger }: { trigger: ReactElement }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [meters, setMeters] = useState("");
-  const [supplier, setSupplier] = useState("");
+  const [vendorId, setVendorId] = useState("");
+  const [newVendor, setNewVendor] = useState<string | null>(null);
+  const [rate, setRate] = useState("");
   const [batchNo, setBatchNo] = useState("");
   const [batchTouched, setBatchTouched] = useState(false);
 
@@ -25,6 +28,18 @@ export default function FabricPurchaseDialog({ trigger }: { trigger: ReactElemen
     enabled: open && name.trim().length > 0,
   });
   const shownBatch = batchTouched ? batchNo : (suggestion.data?.code ?? "");
+  const vendors = useQuery({ queryKey: ["vendors"], queryFn: () => apiGet<Vendor[]>("/vendors"), enabled: open });
+  const addVendor = useMutation({
+    mutationFn: (body: VendorCreate) => apiPost<Vendor>("/vendors", body),
+    onSuccess: (v) => {
+      toast.success(`Vendor ${v.name} added`);
+      qc.invalidateQueries({ queryKey: ["vendors"] });
+      setVendorId(v.id);
+      setNewVendor(null);
+    },
+    onError: (e) => toast.error(errorText(e)),
+  });
+  const value = (Number(rate) || 0) * (Number(meters) || 0);
 
   const m = useMutation({
     mutationFn: (body: FabricPurchaseCreate) => apiPost<Fabric>("/fabrics/purchase", body),
@@ -34,7 +49,7 @@ export default function FabricPurchaseDialog({ trigger }: { trigger: ReactElemen
       setOpen(false);
       setName("");
       setMeters("");
-      setSupplier("");
+      setRate("");
       setBatchNo("");
       setBatchTouched(false);
     },
@@ -55,7 +70,15 @@ export default function FabricPurchaseDialog({ trigger }: { trigger: ReactElemen
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid) m.mutate({ name: name.trim(), meters: Number(meters), batch_no: shownBatch.trim(), supplier: supplier.trim(), notes: "" });
+            if (valid)
+              m.mutate({
+                name: name.trim(),
+                meters: Number(meters),
+                batch_no: shownBatch.trim(),
+                vendor_id: vendorId,
+                rate_per_meter: rate.trim() ? Number(rate) : null,
+                notes: "",
+              });
           }}
         >
           <div className="space-y-1.5">
@@ -84,8 +107,48 @@ export default function FabricPurchaseDialog({ trigger }: { trigger: ReactElemen
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="fabric-supplier">Supplier (optional)</Label>
-            <Input id="fabric-supplier" data-testid="fabric-supplier-input" value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+            <Label>Vendor</Label>
+            {newVendor === null ? (
+              <div className="flex gap-2">
+                <Select value={vendorId} onValueChange={(v: string) => setVendorId(v)}>
+                  <SelectTrigger className="w-full" data-testid="fabric-vendor-select">
+                    <SelectValue>{(v) => (vendors.data ?? []).find((x) => x.id === v)?.name ?? "Choose vendor"}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(vendors.data ?? []).map((v) => (
+                      <SelectItem key={v.id} value={v.id} data-testid={`fabric-vendor-option-${v.name.toLowerCase().replace(/\s+/g, "-")}`}>
+                        {v.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="button" variant="outline" onClick={() => setNewVendor("")} data-testid="fabric-new-vendor-button">
+                  + New
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input autoFocus placeholder="Vendor name" value={newVendor} onChange={(e) => setNewVendor(e.target.value)} data-testid="fabric-new-vendor-input" />
+                <Button
+                  type="button"
+                  disabled={!newVendor.trim() || addVendor.isPending}
+                  onClick={() => addVendor.mutate({ name: newVendor.trim() })}
+                  data-testid="fabric-new-vendor-save"
+                >
+                  Add
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setNewVendor(null)} data-testid="fabric-new-vendor-cancel">
+                  Cancel
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="fabric-rate">Rate per meter (optional)</Label>
+            <div className="flex items-center gap-3">
+              <Input id="fabric-rate" type="number" min="0" step="0.01" placeholder="₹" className="w-32 font-mono" value={rate} onChange={(e) => setRate(e.target.value)} data-testid="fabric-rate-input" />
+              {value > 0 && <span className="text-sm text-muted-foreground" data-testid="fabric-value-preview">Value: {money(value)}</span>}
+            </div>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={!valid || m.isPending} data-testid="fabric-purchase-submit">

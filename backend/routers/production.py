@@ -27,6 +27,8 @@ from models.production import (
     SellCreate,
     StockUnit,
     Tag,
+    Vendor,
+    VendorCreate,
     WorkerReportRow,
     Worker,
     WorkerCreate,
@@ -130,6 +132,29 @@ async def update_worker(worker_id: str, body: WorkerUpdate):
     return Worker(**{**_aware(d), "current_pieces": pieces.get(worker_id, 0)})
 
 
+# ---------- Vendors ----------
+
+@router.get("/vendors", response_model=list[Vendor])
+async def list_vendors():
+    stats: dict[str, tuple[int, float]] = {}
+    for f in await db.fabrics.find({"vendor_id": {"$nin": ["", None]}}, {"_id": 0, "vendor_id": 1, "total_meters": 1}).to_list(100000):
+        b, m = stats.get(f["vendor_id"], (0, 0.0))
+        stats[f["vendor_id"]] = (b + 1, m + f["total_meters"])
+    docs = await db.vendors.find({}, {"_id": 0}).sort("name", 1).to_list(1000)
+    return [Vendor(**{**_aware(d), "batches": stats.get(d["id"], (0, 0))[0], "meters": round(stats.get(d["id"], (0, 0))[1], 2)})
+            for d in docs]
+
+
+@router.post("/vendors", response_model=Vendor)
+async def create_vendor(body: VendorCreate):
+    name = body.name.strip()
+    if await db.vendors.find_one({"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}):
+        raise HTTPException(409, f"Vendor {name} already exists")
+    v = Vendor(name=name)
+    await db.vendors.insert_one(v.model_dump(exclude={"batches", "meters"}))
+    return v
+
+
 # ---------- Fabric batches ----------
 
 @router.get("/fabrics", response_model=list[Fabric])
@@ -149,13 +174,20 @@ async def purchase_fabric(body: FabricPurchaseCreate):
     batch_no = body.batch_no.strip().upper() or await _next_seq_code(db.fabrics, "batch_no", batch_prefix(name))
     if SEP in batch_no:
         raise HTTPException(400, f"Batch number cannot contain '{SEP}'")
+    vendor = None
+    if body.vendor_id:
+        vendor = await db.vendors.find_one({"id": body.vendor_id}, {"_id": 0})
+        if not vendor:
+            raise HTTPException(400, "Vendor not found")
     fabric = Fabric(batch_no=batch_no, name=name, total_meters=body.meters, available_meters=body.meters,
-                    supplier=body.supplier.strip())
+                    supplier=vendor["name"] if vendor else "", vendor_id=vendor["id"] if vendor else "",
+                    rate_per_meter=body.rate_per_meter)
     try:
         await db.fabrics.insert_one(fabric.model_dump())
     except DuplicateKeyError:
         raise HTTPException(409, f"Batch {batch_no} already exists")
-    notes = " · ".join(x for x in [f"Supplier: {fabric.supplier}" if fabric.supplier else "", body.notes] if x)
+    notes = " · ".join(x for x in [f"Vendor: {fabric.supplier}" if fabric.supplier else "",
+                                   f"₹{body.rate_per_meter:g}/m" if body.rate_per_meter else "", body.notes] if x)
     await db.movements.insert_one(
         Movement(type="purchase", batch_no=batch_no, item_name=name, to_department="factory", to_code=batch_no,
                  quantity=body.meters, unit="m", notes=notes).model_dump()
