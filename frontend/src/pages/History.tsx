@@ -32,15 +32,15 @@ export default function HistoryPage() {
                 {(v) => {
                   if (v === "all") return "All lots & fabric";
                   const l = lotList.find((x) => x.id === v);
-                  return l ? `${l.lot_number} · ${l.item_name}` : "All lots & fabric";
+                  return l ? `${l.batch_no}/${l.cut_no} · ${l.item_name}` : "All lots & fabric";
                 }}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all" data-testid="history-filter-all">All lots &amp; fabric</SelectItem>
               {lotList.map((l) => (
-                <SelectItem key={l.id} value={l.id} data-testid={`history-filter-${l.lot_number}`}>
-                  {l.lot_number} · {l.item_name}
+                <SelectItem key={l.id} value={l.id} data-testid={`history-filter-${l.cut_no}`}>
+                  {l.batch_no}/{l.cut_no} · {l.item_name}
                 </SelectItem>
               ))}
             </SelectContent>

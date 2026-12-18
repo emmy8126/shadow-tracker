@@ -1,17 +1,48 @@
 // Mirrors backend/models/production.py — keep in sync by hand.
 export type Department = "cutting" | "fabrication" | "cast" | "pressing" | "shop";
 
+export type WorkerRole = "cutting" | "fabrication" | "cast";
+
+export interface Worker {
+  id: string;
+  name: string;
+  code: string;
+  role: WorkerRole;
+  active: boolean;
+  current_pieces: number;
+  created_at: string;
+}
+
+export interface WorkerCreate {
+  name: string;
+  role: WorkerRole;
+  code: string;
+}
+
+export interface WorkerUpdate {
+  name?: string;
+  code?: string;
+  active?: boolean;
+}
+
+export interface NextCode {
+  code: string;
+}
+
 export interface Fabric {
   id: string;
+  batch_no: string;
   name: string;
   total_meters: number;
   available_meters: number;
+  supplier: string;
   created_at: string;
 }
 
 export interface FabricPurchaseCreate {
   name: string;
   meters: number;
+  batch_no: string;
   supplier: string;
   notes: string;
 }
@@ -21,41 +52,73 @@ export interface SizeCount {
   count: number;
 }
 
+export interface StockUnit {
+  id: string;
+  lot_id: string;
+  item_name: string;
+  batch_no: string;
+  cut_no: string;
+  fab_code: string;
+  fab_name: string;
+  fab_worker_id: string;
+  cast_code: string;
+  cast_name: string;
+  cast_worker_id: string;
+  full_code: string;
+  department: Department;
+  quantity: number;
+  updated_at: string;
+}
+
 export interface Lot {
   id: string;
-  lot_number: string;
-  item_name: string;
-  fabric_id: string;
+  cut_no: string;
+  batch_id: string;
+  batch_no: string;
   fabric_name: string;
+  item_name: string;
+  cutter_id: string;
+  cutter_name: string;
   meters_used: number;
+  status: "cutting" | "cut";
   total_pieces: number;
   sizes: SizeCount[];
-  stock: Record<Department, number>;
   created_at: string;
+  completed_at: string | null;
+  stock: Record<Department, number>;
+  units: StockUnit[];
 }
 
 export interface CutLotCreate {
-  fabric_id: string;
-  item_name: string;
+  batch_id: string;
+  cutter_id: string;
   meters_used: number;
-  sizes: SizeCount[];
+  item_name: string;
   notes: string;
 }
 
+export interface PiecesCreate {
+  sizes: SizeCount[];
+}
+
 export interface MoveCreate {
-  from_department: Department;
   quantity: number;
+  worker_id: string;
   notes: string;
 }
 
 export interface Movement {
   id: string;
-  type: "purchase" | "cut" | "move";
+  type: "purchase" | "cut" | "pieces" | "move";
   lot_id: string | null;
-  lot_number: string | null;
+  cut_no: string | null;
+  batch_no: string | null;
   item_name: string;
   from_department: string | null;
   to_department: string | null;
+  from_code: string | null;
+  to_code: string | null;
+  worker_name: string;
   quantity: number;
   unit: "pcs" | "m";
   available_before: number | null;
@@ -87,6 +150,7 @@ export interface Dashboard {
   in_process_pieces: number;
   shop_pieces: number;
   lot_count: number;
+  cutting_in_progress: number;
   departments: DepartmentSummary[];
   rows: ItemStockRow[];
   recent: Movement[];

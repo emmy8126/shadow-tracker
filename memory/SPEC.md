@@ -10,30 +10,31 @@ of each lot through: Cutting → Fabrication → Cast → Pressing → Shop.
 - All /api routes in routers/production.py require the owner (`lib/owner.py::require_owner`).
 - Tests: after testing, delete `app_owner` docs so the real owner can claim (`db.app_owner.delete_many({})`).
 
-## Data model (backend/models/production.py ↔ frontend/src/lib/types.ts)
-- fabrics: id, name, total_meters, available_meters
-- lots: id, lot_number (e.g. SHA-001), item_name, fabric_id/name, meters_used, total_pieces, sizes[{size,count}], stock{cutting,fabrication,cast,pressing,shop}
-- movements: type purchase|cut|move, lot ref, from/to dept, quantity, unit (m|pcs), available_before, left_at_from, notes
-- Sample docs carry `sample: true`; DELETE /api/sample-data removes them.
+## Data model v2 — batch codes (backend/models/production.py ↔ frontend/src/lib/types.ts)
+- fabrics = fabric BATCHES: id, batch_no (unique, auto PREFIX-NN from name initials, editable), name, total/available meters, supplier. Every purchase = new batch.
+- workers: id, name, code, role cutting|fabrication|cast, active. Auto codes CT-NN / F-NN / CA-NN (editable, unique per role). current_pieces computed.
+- lots (cutting jobs): cut_no auto global C-NN (counters.cut_no), batch_id/batch_no, cutter, meters_used, status cutting→cut, sizes/total_pieces entered later via POST /lots/{id}/pieces.
+- stock_units: pieces of a lot in one department under one full code. Unique (lot_id, full_code, department).
+  full_code = batch_no/cut_no[/fab_code][/cast_code], e.g. SHA-01/C-03/F-02/CA-01.
+- movements: type purchase|cut|pieces|move, cut_no, batch_no, from_code/to_code, worker_name, qty, left_at_from.
+- migrate_v2.py converted the owner's earlier data (SAT-01/C-01, TWI-01/C-02; no fabricator codes on old stock).
 
 ## Key rules
-- Buy fabric: same name (case-insensitive) adds meters to existing fabric.
-- Cut lot: consumes meters (≤ available), sizes entered manually, total = sum of sizes; stock starts at Cutting.
-- Move: from a department to the NEXT one only; quantity = pieces received; shortfall stays at the sending department. 400 if qty > stock.
-- Sizes tracked only at cutting.
+- Move: POST /stock-units/{id}/move {quantity, worker_id}. Next department only. Into fabrication requires a fabrication worker (adds fab code); into cast requires a cast worker (adds cast code). Shortfall stays at the sending unit. Same code arriving again merges.
+- Sizes only at cutting.
 
 ## Endpoints
-GET /api/me, GET /api/fabrics, POST /api/fabrics/purchase, GET/POST /api/lots, POST /api/lots/{id}/move,
-GET /api/movements?lot_id=, GET /api/dashboard, GET/DELETE /api/sample-data, GET /api/clerk/config
+GET /api/me; GET/POST /api/workers, PATCH /api/workers/{id}, GET /api/workers/next-code?role=;
+GET /api/fabrics, GET /api/fabrics/next-batch-no?name=, POST /api/fabrics/purchase; GET/POST /api/lots, POST /api/lots/{id}/pieces;
+GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id=; GET /api/dashboard; GET/DELETE /api/sample-data
 
-## Seed (backend/seed.py, runs only if no fabrics)
-Shadow 500 m → SHA-001 900 pcs (M300/L350/XL250): fabrication 28, cast 2, pressing 570, shop 300.
-Japanese 700 m (80 m left) → JAP-001 1100 pcs: fabrication 400, pressing 700.
+## Pages
+/ overview, /lots (lot cards + unit table w/ Move), /fabrics (batches), /team (3 role lists), /history, /reports
 
 ## Reports (routers/reports.py)
 - Daily summary email (Emergent managed email, sender name "Shadow Tracker") to the owner's email (app_owner.email).
   Cron `.emergent/crons.yml` daily-summary: 20:00 Asia/Kolkata → POST /api/cron/daily-summary (Bearer WEBHOOK_CRON_SECRET, idempotent by X-Webhook-Id in cron_runs).
   Content: today's movements (APP_TZ day) + stock per item per department + fabric meters.
 - GET/PUT /api/reports/summary-settings {enabled}; POST /api/reports/send-summary-now (1/min rate limit).
-- GET /api/reports/export.xlsx — sheets: Department Stock, Lots, Fabric, Movement History.
+- GET /api/reports/export.xlsx — sheets: Department Stock, Lots, Batch Codes, Fabric, Movement History.
 - Frontend /reports page; Download Excel also on /history.

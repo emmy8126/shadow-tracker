@@ -66,7 +66,7 @@ export default function DashboardPage() {
         <Kpi label="Fabric in factory" value={d ? fmt(d.fabric_meters) : dash} unit="m" icon={Layers} testid="kpi-fabric-meters" />
         <Kpi label="In production" value={d ? fmt(d.in_process_pieces) : dash} unit="pcs" icon={Scissors} testid="kpi-in-process" />
         <Kpi label="At shop" value={d ? fmt(d.shop_pieces) : dash} unit="pcs" icon={Store} testid="kpi-shop" />
-        <Kpi label="Lots" value={d ? fmt(d.lot_count) : dash} unit="lots" icon={Boxes} testid="kpi-lots" />
+        <Kpi label="Lots" value={d ? fmt(d.lot_count) : dash} unit={d && d.cutting_in_progress ? `lots · ${d.cutting_in_progress} cutting` : "lots"} icon={Boxes} testid="kpi-lots" />
       </section>
 
       <section className="space-y-3">
@@ -78,7 +78,7 @@ export default function DashboardPage() {
             <ul className="mt-3 space-y-1 text-sm">
               {(d?.fabrics ?? []).map((f) => (
                 <li key={f.id} className="flex justify-between gap-2">
-                  <span className="truncate">{f.name}</span>
+                  <span className="truncate"><span className="font-mono text-xs">{f.batch_no}</span> {f.name}</span>
                   <span className="font-mono">{fmt(f.available_meters)} m</span>
                 </li>
               ))}
@@ -138,7 +138,7 @@ export default function DashboardPage() {
             {d && d.rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-muted-foreground py-8" data-testid="stock-matrix-empty">
-                  No lots yet. Buy fabric, then cut a lot to start tracking.
+                  No lots yet. Add a fabric batch, then send it for cutting.
                 </TableCell>
               </TableRow>
             )}

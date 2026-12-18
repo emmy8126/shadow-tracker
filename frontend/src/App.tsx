@@ -8,6 +8,7 @@ import LotsPage from "@/pages/Lots";
 import FabricsPage from "@/pages/Fabrics";
 import HistoryPage from "@/pages/History";
 import ReportsPage from "@/pages/Reports";
+import TeamPage from "@/pages/Team";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/fabrics" element={<FabricsPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/team" element={<TeamPage />} />
           <Route path="*" element={<DashboardPage />} />
         </Route>
       </Routes>

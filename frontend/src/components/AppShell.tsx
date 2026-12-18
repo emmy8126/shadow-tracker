@@ -10,13 +10,14 @@ import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import FabricPurchaseDialog from "@/components/dialogs/FabricPurchaseDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
-import MoveLotDialog from "@/components/dialogs/MoveLotDialog";
-import { ArrowLeftRight, FileSpreadsheet, History, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
+import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
+import { ArrowLeftRight, FileSpreadsheet, History, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, testid: "nav-link-dashboard" },
   { to: "/lots", label: "Production Lots", icon: Scissors, testid: "nav-link-lots" },
   { to: "/fabrics", label: "Fabric Inventory", icon: Layers, testid: "nav-link-fabrics" },
+  { to: "/team", label: "Team & Codes", icon: Users, testid: "nav-link-team" },
   { to: "/history", label: "Movement History", icon: History, testid: "nav-link-history" },
   { to: "/reports", label: "Reports & Export", icon: FileSpreadsheet, testid: "nav-link-reports" },
 ];
@@ -118,7 +119,7 @@ export default function AppShell() {
             trigger={
               <Button variant="outline" size="sm" data-testid="nav-new-fabric-btn">
                 <Plus className="size-4" />
-                <span className="hidden sm:inline">Buy Fabric</span>
+                <span className="hidden sm:inline">New Batch</span>
               </Button>
             }
           />
@@ -126,11 +127,11 @@ export default function AppShell() {
             trigger={
               <Button variant="outline" size="sm" data-testid="nav-cut-lot-btn">
                 <Scissors className="size-4" />
-                <span className="hidden sm:inline">Cut Lot</span>
+                <span className="hidden sm:inline">Send for Cutting</span>
               </Button>
             }
           />
-          <MoveLotDialog
+          <MoveStockDialog
             trigger={
               <Button size="sm" data-testid="nav-move-lot-btn">
                 <ArrowLeftRight className="size-4" />

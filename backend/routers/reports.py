@@ -20,6 +20,7 @@ from lib.db import db
 from lib.dates import today_iso
 from lib.owner import OWNER_DOC_ID, require_owner
 from models.production import DEPARTMENTS
+from routers.production import _lot_views, stock_by_item
 from models.reports import SendSummaryResult, SummarySettings, SummarySettingsUpdate
 
 logger = logging.getLogger(__name__)
@@ -46,12 +47,7 @@ def _n(x: float) -> str:
 
 
 async def _stock_rows() -> list[tuple[str, dict[str, int]]]:
-    by_item: dict[str, dict[str, int]] = {}
-    for lot in await db.lots.find({}, {"_id": 0, "item_name": 1, "stock": 1}).to_list(5000):
-        row = by_item.setdefault(lot["item_name"], {d: 0 for d in DEPARTMENTS})
-        for d in DEPARTMENTS:
-            row[d] += lot["stock"].get(d, 0)
-    return sorted(by_item.items())
+    return [(r.item_name, r.stock) for r in await stock_by_item()]
 
 
 async def _day_movements(day: str) -> list[dict]:
@@ -74,14 +70,14 @@ async def build_summary_html(day: str) -> tuple[str, str]:
     moved_total = sum(int(m["quantity"]) for m in moves if m["type"] == "move")
     if moves:
         mv_rows = "".join(
-            f"<tr><td {td}>{escape(m.get('lot_number') or '—')} {escape(m['item_name'])}</td>"
+            f"<tr><td {td}>{escape(m.get('to_code') or m.get('cut_no') or '—')}<br>{escape(m['item_name'])}{(' · ' + escape(m['worker_name'])) if m.get('worker_name') else ''}</td>"
             f"<td {td}>{escape(LABEL.get(m.get('from_department') or '', '—'))} &rarr; {escape(LABEL.get(m.get('to_department') or '', '—'))}</td>"
             f"<td {tdr}>{_n(m['quantity'])} {escape(m['unit'])}</td>"
             f"<td {tdr}>{_n(m['left_at_from']) + ' left' if m.get('left_at_from') else '—'}</td></tr>"
             for m in moves
         )
         moves_html = (f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
-                      f"<tr><th {th}>Lot / Item</th><th {th}>Route</th><th {thr}>Qty</th><th {thr}>Left behind</th></tr>{mv_rows}</table>")
+                      f"<tr><th {th}>Batch code / Item</th><th {th}>Route</th><th {thr}>Qty</th><th {thr}>Left behind</th></tr>{mv_rows}</table>")
     else:
         moves_html = '<p style="font-size:13px;color:#4B5563">No movements were recorded today.</p>'
 
@@ -93,7 +89,7 @@ async def build_summary_html(day: str) -> tuple[str, str]:
     totals = "".join(f"<td {tdr}><strong>{_n(sum(s[d] for _, s in rows))}</strong></td>" for d in DEPARTMENTS)
     stock_html = (f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
                   f"<tr><th {th}>Item</th>{head}</tr>{body}<tr><td {td}><strong>Total</strong></td>{totals}</tr></table>")
-    fabric_html = ", ".join(f"{escape(f['name'])}: {_n(f['available_meters'])} m" for f in fabrics) or "None"
+    fabric_html = ", ".join(f"{escape(f.get('batch_no', ''))} {escape(f['name'])}: {_n(f['available_meters'])} m" for f in fabrics if f['available_meters'] > 0) or "None"
 
     nice_day = datetime.strptime(day, "%Y-%m-%d").strftime("%d %b %Y")
     link = _app_url()
@@ -187,27 +183,37 @@ async def export_excel():
         c.font = bold
 
     ws = wb.create_sheet("Lots")
-    header(ws, ["Lot", "Item", "Fabric", "Meters used", "Total pieces", "Sizes", "Created"] + [LABEL[d] for d in DEPARTMENTS])
+    header(ws, ["Cut No", "Fabric batch", "Item", "Fabric", "Cutter", "Status", "Meters used", "Total pieces", "Sizes", "Started"]
+           + [LABEL[d] for d in DEPARTMENTS])
     tz = ZoneInfo(_tz())
-    for lot in await db.lots.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000):
-        created = lot["created_at"].replace(tzinfo=timezone.utc).astimezone(tz).strftime("%Y-%m-%d %H:%M")
-        sizes = ", ".join(f"{s['size']}: {s['count']}" for s in lot.get("sizes", []))
-        ws.append([lot["lot_number"], lot["item_name"], lot["fabric_name"], lot["meters_used"], lot["total_pieces"], sizes, created]
-                  + [lot["stock"].get(d, 0) for d in DEPARTMENTS])
+    for lot in await _lot_views({}):
+        created = lot.created_at.astimezone(tz).strftime("%Y-%m-%d %H:%M")
+        sizes = ", ".join(f"{s.size}: {s.count}" for s in lot.sizes)
+        ws.append([lot.cut_no, lot.batch_no, lot.item_name, lot.fabric_name, lot.cutter_name,
+                   "Cutting in progress" if lot.status == "cutting" else "Cut", lot.meters_used, lot.total_pieces, sizes, created]
+                  + [lot.stock.get(d, 0) for d in DEPARTMENTS])
+
+    ws = wb.create_sheet("Batch Codes")
+    header(ws, ["Full batch code", "Item", "Department", "Pieces", "Fabric batch", "Cut No", "Fabricator", "Fab code", "Cast", "Cast code"])
+    for u in await db.stock_units.find({"quantity": {"$gt": 0}}, {"_id": 0}).sort([("full_code", 1)]).to_list(50000):
+        ws.append([u["full_code"], u["item_name"], LABEL[u["department"]], u["quantity"], u["batch_no"], u["cut_no"],
+                   u.get("fab_name", ""), u.get("fab_code", ""), u.get("cast_name", ""), u.get("cast_code", "")])
 
     ws = wb.create_sheet("Fabric")
-    header(ws, ["Fabric", "Total bought (m)", "Available (m)", "Used (m)"])
-    for f in await db.fabrics.find({}, {"_id": 0}).sort("name", 1).to_list(1000):
-        ws.append([f["name"], f["total_meters"], f["available_meters"], round(f["total_meters"] - f["available_meters"], 2)])
+    header(ws, ["Batch No", "Fabric", "Supplier", "Total bought (m)", "Available (m)", "Used (m)"])
+    for f in await db.fabrics.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000):
+        ws.append([f.get("batch_no", ""), f["name"], f.get("supplier", ""), f["total_meters"], f["available_meters"], round(f["total_meters"] - f["available_meters"], 2)])
 
     ws = wb.create_sheet("Movement History")
-    header(ws, ["Date & time", "Action", "Lot", "Item", "From", "To", "Quantity", "Unit", "Available before", "Left behind", "Notes"])
-    kinds = {"purchase": "Fabric bought", "cut": "Lot cut", "move": "Moved"}
+    header(ws, ["Date & time", "Action", "Cut No", "Item", "From", "To", "From code", "To code", "Person", "Quantity", "Unit",
+               "Available before", "Left behind", "Notes"])
+    kinds = {"purchase": "Fabric bought", "cut": "Cutting started", "pieces": "Pieces entered", "move": "Moved"}
     for m in await db.movements.find({}, {"_id": 0}).sort("created_at", -1).to_list(20000):
         ws.append([
             m["created_at"].replace(tzinfo=timezone.utc).astimezone(tz).strftime("%Y-%m-%d %H:%M"),
-            kinds.get(m["type"], m["type"]), m.get("lot_number") or "", m["item_name"],
+            kinds.get(m["type"], m["type"]), m.get("cut_no") or "", m["item_name"],
             LABEL.get(m.get("from_department") or "", ""), LABEL.get(m.get("to_department") or "", ""),
+            m.get("from_code") or "", m.get("to_code") or "", m.get("worker_name", ""),
             m["quantity"], m["unit"], m.get("available_before"), m.get("left_at_from"), m.get("notes", ""),
         ])
 

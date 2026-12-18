@@ -10,7 +10,7 @@ function Dept({ d }: { d: string | null }) {
   return <span className={cn("rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap", DEPT_STYLE[d])}>{DEPT_LABEL[d] ?? d}</span>;
 }
 
-const TYPE_LABEL = { purchase: "Fabric bought", cut: "Lot cut", move: "Moved" } as const;
+const TYPE_LABEL = { purchase: "Fabric batch in", cut: "Sent for cutting", pieces: "Pieces cut", move: "Moved" } as const;
 
 export default function MovementTable({ rows, compact = false, loading = false }: { rows: Movement[]; compact?: boolean; loading?: boolean }) {
   if (loading)
@@ -31,7 +31,7 @@ export default function MovementTable({ rows, compact = false, loading = false }
         <TableRow className="bg-slate-50">
           <TableHead>When</TableHead>
           <TableHead>Action</TableHead>
-          <TableHead>Lot / Item</TableHead>
+          <TableHead>Batch code / Item</TableHead>
           <TableHead>Route</TableHead>
           <TableHead className="text-right">Qty</TableHead>
           <TableHead className="text-right">Left behind</TableHead>
@@ -44,8 +44,11 @@ export default function MovementTable({ rows, compact = false, loading = false }
             <TableCell className="font-mono text-xs whitespace-nowrap">{format(new Date(m.created_at), "dd MMM yyyy, HH:mm")}</TableCell>
             <TableCell className="text-sm whitespace-nowrap">{TYPE_LABEL[m.type]}</TableCell>
             <TableCell className="whitespace-nowrap">
-              {m.lot_number && <span className="font-mono text-xs mr-2">{m.lot_number}</span>}
-              <span className="font-medium">{m.item_name}</span>
+              <div className="font-mono text-xs font-semibold">{m.to_code || m.batch_no || "—"}</div>
+              <div className="text-xs text-muted-foreground">
+                {m.item_name}
+                {m.worker_name ? ` · ${m.worker_name}` : ""}
+              </div>
             </TableCell>
             <TableCell>
               <div className="flex items-center gap-1.5">

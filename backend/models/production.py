@@ -6,7 +6,10 @@ from pydantic import BaseModel, Field
 
 Department = Literal["cutting", "fabrication", "cast", "pressing", "shop"]
 DEPARTMENTS: list[str] = ["cutting", "fabrication", "cast", "pressing", "shop"]
-MovementType = Literal["purchase", "cut", "move"]
+WorkerRole = Literal["cutting", "fabrication", "cast"]
+ROLE_PREFIX = {"cutting": "CT", "fabrication": "F", "cast": "CA"}
+MovementType = Literal["purchase", "cut", "pieces", "move"]
+LotStatus = Literal["cutting", "cut"]
 
 
 def now_utc() -> datetime:
@@ -17,50 +20,117 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+# ---------- Team ----------
+
+class Worker(BaseModel):
+    id: str = Field(default_factory=new_id)
+    name: str
+    code: str
+    role: WorkerRole
+    active: bool = True
+    current_pieces: int = 0
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class WorkerCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    role: WorkerRole
+    code: str = Field(default="", max_length=20)
+
+
+class WorkerUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    code: Optional[str] = Field(default=None, min_length=1, max_length=20)
+    active: Optional[bool] = None
+
+
+class NextCode(BaseModel):
+    code: str
+
+
+# ---------- Fabric batches (factory inventory) ----------
+
 class Fabric(BaseModel):
     id: str = Field(default_factory=new_id)
+    batch_no: str
     name: str
     total_meters: float = 0
     available_meters: float = 0
+    supplier: str = ""
     created_at: datetime = Field(default_factory=now_utc)
 
 
 class FabricPurchaseCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     meters: float = Field(gt=0)
+    batch_no: str = Field(default="", max_length=30)
     supplier: str = ""
     notes: str = ""
 
+
+# ---------- Lots (cutting jobs) & stock units ----------
 
 class SizeCount(BaseModel):
     size: str = Field(min_length=1, max_length=20)
     count: int = Field(ge=0)
 
 
+class StockUnit(BaseModel):
+    """Pieces of one lot sitting in one department under one full batch code."""
+    id: str = Field(default_factory=new_id)
+    lot_id: str
+    item_name: str
+    batch_no: str
+    cut_no: str
+    fab_code: str = ""
+    fab_name: str = ""
+    fab_worker_id: str = ""
+    cast_code: str = ""
+    cast_name: str = ""
+    cast_worker_id: str = ""
+    full_code: str
+    department: Department
+    quantity: int
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
 class Lot(BaseModel):
     id: str = Field(default_factory=new_id)
-    lot_number: str
-    item_name: str
-    fabric_id: str
+    cut_no: str
+    batch_id: str
+    batch_no: str
     fabric_name: str
+    item_name: str
+    cutter_id: str = ""
+    cutter_name: str = ""
     meters_used: float
-    total_pieces: int
-    sizes: list[SizeCount]
-    stock: dict[str, int]
+    status: LotStatus = "cutting"
+    total_pieces: int = 0
+    sizes: list[SizeCount] = []
     created_at: datetime = Field(default_factory=now_utc)
+    completed_at: Optional[datetime] = None
+
+
+class LotView(Lot):
+    stock: dict[str, int]
+    units: list[StockUnit]
 
 
 class CutLotCreate(BaseModel):
-    fabric_id: str
-    item_name: str = ""
+    batch_id: str
+    cutter_id: str
     meters_used: float = Field(gt=0)
-    sizes: list[SizeCount] = Field(min_length=1)
+    item_name: str = ""
     notes: str = ""
 
 
+class PiecesCreate(BaseModel):
+    sizes: list[SizeCount] = Field(min_length=1)
+
+
 class MoveCreate(BaseModel):
-    from_department: Department
     quantity: int = Field(gt=0)
+    worker_id: str = ""
     notes: str = ""
 
 
@@ -68,10 +138,14 @@ class Movement(BaseModel):
     id: str = Field(default_factory=new_id)
     type: MovementType
     lot_id: Optional[str] = None
-    lot_number: Optional[str] = None
+    cut_no: Optional[str] = None
+    batch_no: Optional[str] = None
     item_name: str
     from_department: Optional[str] = None
     to_department: Optional[str] = None
+    from_code: Optional[str] = None
+    to_code: Optional[str] = None
+    worker_name: str = ""
     quantity: float
     unit: Literal["pcs", "m"]
     available_before: Optional[float] = None
@@ -79,6 +153,8 @@ class Movement(BaseModel):
     notes: str = ""
     created_at: datetime = Field(default_factory=now_utc)
 
+
+# ---------- Dashboard ----------
 
 class ItemStockRow(BaseModel):
     item_name: str
@@ -103,6 +179,7 @@ class Dashboard(BaseModel):
     in_process_pieces: int
     shop_pieces: int
     lot_count: int
+    cutting_in_progress: int
     departments: list[DepartmentSummary]
     rows: list[ItemStockRow]
     recent: list[Movement]

@@ -25,7 +25,21 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=60 * 60 * 24 * 30),
     ],
-    "fabrics": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("name", ASCENDING)], name="name")],
+    "fabrics": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("name", ASCENDING)], name="name"),
+        IndexModel([("batch_no", ASCENDING)], name="batch_no", unique=True),
+    ],
+    "workers": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("role", ASCENDING), ("code", ASCENDING)], name="role_code"),
+    ],
+    "stock_units": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("lot_id", ASCENDING), ("full_code", ASCENDING), ("department", ASCENDING)], name="lot_code_dept", unique=True),
+        IndexModel([("department", ASCENDING), ("quantity", ASCENDING)], name="dept_qty"),
+    ],
+    "counters": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "lots": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("fabric_id", ASCENDING)], name="fabric_id"),
