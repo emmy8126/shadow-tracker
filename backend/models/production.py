@@ -208,6 +208,7 @@ class Movement(BaseModel):
     notes: str = ""
     undone: bool = False
     undo_of: Optional[str] = None
+    bill_id: str = ""
     created_at: datetime = Field(default_factory=now_utc)
 
 

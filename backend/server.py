@@ -21,6 +21,7 @@ from clerk_auth import clerk_router
 from routers.production import router as production_router
 from routers.payments import router as payments_router
 from routers.vendors import router as vendors_router
+from routers.billing import router as billing_router
 from routers.reports import owner_router as reports_owner_router, cron_router as reports_cron_router
 
 
@@ -71,6 +72,7 @@ async def get_status_checks():
 api_router.include_router(production_router)
 api_router.include_router(payments_router)
 api_router.include_router(vendors_router)
+api_router.include_router(billing_router)
 api_router.include_router(reports_owner_router)
 api_router.include_router(reports_cron_router)
 

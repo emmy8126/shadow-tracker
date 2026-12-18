@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
 import EnterPiecesDialog from "@/components/dialogs/EnterPiecesDialog";
-import SellDialog from "@/components/dialogs/SellDialog";
 import { apiGet } from "@/lib/api";
 import { DEPARTMENTS, DEPT_LABEL, DEPT_STYLE, fmt, nextDept } from "@/lib/departments";
 import type { Department, Lot, StockUnit } from "@/lib/types";
@@ -121,7 +120,7 @@ export default function DepartmentPage() {
                         <TagIcon className="size-3.5" /> Tag
                       </Link>
                       {department === "shop" ? (
-                        <SellDialog unit={u} trigger={<Button variant="outline" size="sm" data-testid={`dept-unit-sell-${slug(u.full_code)}`}><ShoppingBag className="size-3.5" /> Sell</Button>} />
+                        <Link to={`/bills/new?unit=${u.id}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid={`dept-unit-sell-${slug(u.full_code)}`}><ShoppingBag className="size-3.5" /> Bill</Link>
                       ) : (
                         <MoveStockDialog unitId={u.id} trigger={<Button variant="outline" size="sm" data-testid={`dept-unit-move-${slug(u.full_code)}`}><ArrowLeftRight className="size-3.5" /> Move</Button>} />
                       )}

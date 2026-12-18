@@ -60,3 +60,11 @@ GET /api/stock-units, POST /api/stock-units/{id}/move; GET /api/movements?lot_id
 - Vendor report: GET /api/vendors/report?month=YYYY-MM (APP_TZ month) → per vendor month_batches/meters/value/unpriced/priced_meters + all-time total_value, paid, balance (owed = value of priced batches − payments). Page /vendors (month picker, add vendor, Pay, history with Cancel).
 - Vendor payments: vendor_payments {id, vendor_id, vendor_name, amount, notes, voided}; GET/POST /api/vendor-payments, POST /api/vendor-payments/{id}/void.
 - Bulk fabric entry: POST /api/fabrics/purchase-bulk {rows:[FabricPurchaseCreate]} (≤200; validates all rows first — vendor exists, batch_no unique incl. within request; nothing saved on error). Page /fabrics/bulk (10 rows, add 10 more, copy-down, auto batch no).
+
+## v7 additions — Shop billing, customers, live sync
+- Live sync between devices: TanStack Query default refetchInterval 4s + refetch on focus (lib/queryClient.ts); "Live" pill in header. Same owner login on every device.
+- One shop, one bill book (no Shop 1/Shop 2). Shop "Sell" buttons now open /bills/new?unit=<id>; old direct-sell dialog removed (endpoint still exists).
+- Customers {id,name,phone,opening_balance}; closing = opening + active bills − active receipts. GET/POST /api/customers, PATCH /api/customers/{id}. Page /customers.
+- Money accounts (receiving accounts) GET/POST/PATCH /api/money-accounts; two samples auto-created "Shop UPI (rename me)", "Owner Bank (rename me)".
+- Bills: POST /api/bills {customer_id, items:[{unit_id,quantity,rate}], payment:{amount,mode,account_id,vendor_id,notes}} — rate typed manually; takes stock from shop units atomically (409 if another device sold it first); bill_no B-NN; sale movements carry bill_id (cannot be undone individually). POST /api/bills/{id}/cancel returns pieces to shop and voids receipts. Pages /bills, /bills/new.
+- Payment modes: upi | cash | bank | creditor. upi/bank need a money account; creditor = customer paid one of our fabric vendors directly → also creates a vendor_payment (reduces vendor owed). Receipts: GET /api/receipts, POST /api/customers/{id}/receipts (later payments), POST /api/receipts/{id}/void.

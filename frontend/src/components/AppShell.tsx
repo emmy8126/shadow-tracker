@@ -11,11 +11,13 @@ import { cn } from "@/lib/utils";
 import FabricPurchaseDialog from "@/components/dialogs/FabricPurchaseDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
-import { ArrowLeftRight, FileSpreadsheet, History, IndianRupee, Truck, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
+import { Contact, ReceiptText, ArrowLeftRight, FileSpreadsheet, History, IndianRupee, Truck, Users, Layers, LayoutDashboard, Lock, Menu, Plus, Scissors, X } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, testid: "nav-link-dashboard" },
   { to: "/lots", label: "Production Lots", icon: Scissors, testid: "nav-link-lots" },
+  { to: "/bills", label: "Shop Bills", icon: ReceiptText, testid: "nav-link-bills" },
+  { to: "/customers", label: "Customers", icon: Contact, testid: "nav-link-customers" },
   { to: "/fabrics", label: "Fabric Inventory", icon: Layers, testid: "nav-link-fabrics" },
   { to: "/vendors", label: "Vendors", icon: Truck, testid: "nav-link-vendors" },
   { to: "/team", label: "Team & Codes", icon: Users, testid: "nav-link-team" },
@@ -168,6 +170,10 @@ export default function AppShell() {
             }
           />
           <div className="ml-2" data-testid="user-profile-menu">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground" title="Changes from other devices appear within a few seconds" data-testid="live-sync-indicator">
+              <span className="relative flex size-2"><span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75 animate-ping" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
+              Live
+            </span>
             <UserButton />
           </div>
         </header>

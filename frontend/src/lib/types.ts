@@ -160,6 +160,7 @@ export interface MoveCreate {
 }
 
 export interface Movement {
+  bill_id: string;
   id: string;
   type: "purchase" | "cut" | "pieces" | "move" | "sale" | "undo";
   lot_id: string | null;
@@ -312,4 +313,103 @@ export interface SendSummaryResult {
   status: string;
   recipient: string;
   date: string;
+}
+
+// ---------- Billing (mirrors backend/models/billing.py) ----------
+export type PayMode = "upi" | "cash" | "bank" | "creditor";
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  opening_balance: number;
+  created_at: string;
+}
+
+export interface CustomerView extends Customer {
+  billed: number;
+  received: number;
+  closing_balance: number;
+  bills: number;
+}
+
+export interface CustomerCreate {
+  name: string;
+  phone: string;
+  opening_balance: number;
+}
+
+export type CustomerUpdate = Partial<CustomerCreate>;
+
+export interface MoneyAccount {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface MoneyAccountCreate {
+  name: string;
+}
+
+export interface PaymentIn {
+  amount: number;
+  mode: PayMode;
+  account_id: string;
+  vendor_id: string;
+  notes: string;
+}
+
+export interface Receipt {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  bill_id: string;
+  bill_no: string;
+  amount: number;
+  mode: PayMode;
+  account_id: string;
+  account_name: string;
+  vendor_payment_id: string;
+  notes: string;
+  voided: boolean;
+  created_at: string;
+}
+
+export interface BillItemIn {
+  unit_id: string;
+  quantity: number;
+  rate: number;
+}
+
+export interface BillItem {
+  unit_id: string;
+  lot_id: string;
+  full_code: string;
+  item_name: string;
+  quantity: number;
+  rate: number;
+  amount: number;
+}
+
+export interface BillCreate {
+  customer_id: string;
+  items: BillItemIn[];
+  payment: PaymentIn;
+  notes: string;
+}
+
+export interface Bill {
+  id: string;
+  bill_no: string;
+  customer_id: string;
+  customer_name: string;
+  items: BillItem[];
+  total_pieces: number;
+  total: number;
+  received: number;
+  mode: PayMode;
+  account_name: string;
+  notes: string;
+  cancelled: boolean;
+  created_at: string;
 }

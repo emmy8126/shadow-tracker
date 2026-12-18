@@ -7,7 +7,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import MoveStockDialog from "@/components/dialogs/MoveLotDialog";
 import CutLotDialog from "@/components/dialogs/CutLotDialog";
 import EnterPiecesDialog from "@/components/dialogs/EnterPiecesDialog";
-import SellDialog from "@/components/dialogs/SellDialog";
 import { apiGet } from "@/lib/api";
 import { DEPARTMENTS, DEPT_BAR, DEPT_LABEL, DEPT_STYLE, fmt } from "@/lib/departments";
 import type { Lot } from "@/lib/types";
@@ -139,14 +138,9 @@ export default function LotsPage() {
                               <TagIcon className="size-3.5" /> Tag
                             </Link>
                             {u.department === "shop" && (
-                              <SellDialog
-                                unit={u}
-                                trigger={
-                                  <Button variant="outline" size="sm" data-testid={`unit-sell-button-${slug(u.full_code)}`}>
-                                    <ShoppingBag className="size-3.5" /> Sell
-                                  </Button>
-                                }
-                              />
+                              <Link to={`/bills/new?unit=${u.id}`} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid={`unit-sell-button-${slug(u.full_code)}`}>
+                                <ShoppingBag className="size-3.5" /> Bill
+                              </Link>
                             )}
                             {u.department !== "shop" && (
                               <MoveStockDialog

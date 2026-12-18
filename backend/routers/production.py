@@ -397,6 +397,8 @@ async def undo_movement(movement_id: str):
         raise HTTPException(404, "Entry not found")
     if m["type"] not in ("move", "sale", "pieces"):
         raise HTTPException(400, "This entry cannot be undone")
+    if m.get("bill_id"):
+        raise HTTPException(400, "This sale is part of a bill — cancel the bill instead")
     claimed = await db.movements.find_one_and_update({"id": movement_id, "undone": {"$ne": True}}, {"$set": {"undone": True}})
     if not claimed:
         raise HTTPException(400, "This entry was already undone")

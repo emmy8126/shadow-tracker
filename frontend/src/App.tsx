@@ -12,6 +12,9 @@ import TeamPage from "@/pages/Team";
 import PaymentsPage from "@/pages/Payments";
 import DepartmentPage from "@/pages/Department";
 import VendorsPage from "@/pages/Vendors";
+import BillsPage from "@/pages/Bills";
+import NewBillPage from "@/pages/NewBill";
+import CustomersPage from "@/pages/Customers";
 import BulkFabricsPage from "@/pages/BulkFabrics";
 import PrintTagsPage from "@/pages/PrintTags";
 
@@ -42,6 +45,9 @@ export default function App() {
           <Route path="/fabrics" element={<FabricsPage />} />
           <Route path="/fabrics/bulk" element={<BulkFabricsPage />} />
           <Route path="/vendors" element={<VendorsPage />} />
+          <Route path="/bills" element={<BillsPage />} />
+          <Route path="/bills/new" element={<NewBillPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/team" element={<TeamPage />} />
